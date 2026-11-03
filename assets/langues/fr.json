@@ -311,6 +311,9 @@
   "image_gallery": "Galerie",
   "image_camera": "Appareil photo",
   "image_camera_permission": "L'autorisation d'accès à la caméra est requise.",
+  "image_crop_title": "Rogner la photo",
+  "image_crop_done": "Valider",
+  "image_crop_cancel": "Annuler",
   "doc_pick_file": "Importer un fichier (PDF ou image)",
   "doc_pick_hint": "Photo, galerie ou fichier (PDF/JPG/PNG)"
 }

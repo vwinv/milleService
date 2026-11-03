@@ -11,6 +11,7 @@ import 'package:milleservices/services/deactivate_account_flow.dart';
 import 'package:milleservices/services/image_helper.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customTextField.dart';
 import 'package:milleservices/widgets/address_autocomplete_field.dart';
 import 'package:milleservices/widgets/keyboard_dismiss.dart';
@@ -154,12 +155,11 @@ class _EditInfosState extends State<EditInfos> {
                         child: ClipOval(
                           clipBehavior: Clip.antiAlias,
                           child: hasPhoto
-                              ? Image.network(
-                                  avatarUrl.toString(),
+                              ? AppNetworkImage(
+                                  url: avatarUrl.toString(),
                                   width: d,
                                   height: d,
                                   fit: BoxFit.cover,
-                                  alignment: Alignment.center,
                                   errorBuilder: (_, __, ___) => ColoredBox(
                                     color: Utilities().colorGreyLight,
                                     child: Icon(
@@ -716,6 +716,7 @@ class _EditInfosState extends State<EditInfos> {
       final XFile? picked = await ImageHelper.pickImageWithChoice(
         context,
         _picker,
+        cropProfile: (userProvider.user?.role ?? '') == 'PRESTATAIRE',
       );
       if (picked == null || !mounted) return;
       setState(() => _isUploadingAvatar = true);

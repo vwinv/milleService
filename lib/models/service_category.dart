@@ -4,11 +4,13 @@ class ServiceCategory {
   final id;
   final libelle;
   final slug;
+  final String? icone;
 
   ServiceCategory({
     required this.id,
     required this.libelle,
     required this.slug,
+    this.icone,
   });
   @override
   String toString() {
@@ -18,10 +20,14 @@ class ServiceCategory {
   // ignore: missing_return
 
   factory ServiceCategory.fromJson(dynamic json) {
+    final rawIcone = json["icone"]?.toString().trim();
     return ServiceCategory(
       id: json["id"],
       libelle: json["libelle"],
       slug: json["slug"],
+      icone: (rawIcone == null || rawIcone.isEmpty || rawIcone == 'null')
+          ? null
+          : rawIcone,
     );
   }
 
@@ -29,6 +35,7 @@ class ServiceCategory {
     'id': data.id,
     'libelle': data.libelle,
     'slug': data.slug,
+    'icone': data.icone,
   };
 
   static String encode(ServiceCategory serviceCategory) =>

@@ -7,6 +7,7 @@ import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
 import 'package:provider/provider.dart';
 
@@ -414,8 +415,8 @@ class _PrestataireConfirmPrestationState
                       borderRadius: BorderRadius.circular(
                         SizeConfig.blockSizeHorizontal * 2,
                       ),
-                      child: Image.network(
-                        imageUrl,
+                      child: AppNetworkImage(
+                        url: imageUrl,
                         height: SizeConfig.blockSizeVertical * 25,
                         width: double.infinity,
                         fit: BoxFit.cover,

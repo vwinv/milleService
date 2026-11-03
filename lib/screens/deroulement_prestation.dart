@@ -17,6 +17,7 @@ import 'package:milleservices/services/map_style.dart';
 import 'package:milleservices/services/google_route_service.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:milleservices/widgets/paiement_soft_pay_sheet.dart';
 import 'package:provider/provider.dart';
 
@@ -819,7 +820,9 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
               : CircleAvatar(
                   radius: SizeConfig.blockSizeHorizontal * 8,
                   backgroundColor: Colors.white24,
-                  backgroundImage: NetworkImage(avatarUrl.toString()),
+                  backgroundImage: CachedNetworkImageProvider(
+                    avatarUrl.toString(),
+                  ),
                 ),
           SizedBox(width: SizeConfig.blockSizeHorizontal * 3),
           Expanded(

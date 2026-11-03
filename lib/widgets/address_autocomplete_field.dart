@@ -175,8 +175,6 @@ class _AddressAutocompleteFieldState extends State<AddressAutocompleteField> {
   }
 
   Widget _buildSuggestionsPanel() {
-    final borderRadius = SizeConfig.blockSizeHorizontal * 10;
-
     Widget content;
     if (_loading && _predictions.isEmpty) {
       content = Padding(
@@ -198,10 +196,9 @@ class _AddressAutocompleteFieldState extends State<AddressAutocompleteField> {
         ),
       );
     } else {
-      content = ListView.separated(
+      content = ListView.builder(
         padding: EdgeInsets.zero,
         itemCount: _predictions.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final p = _predictions[index];
           return ListTile(
@@ -224,17 +221,9 @@ class _AddressAutocompleteFieldState extends State<AddressAutocompleteField> {
       );
     }
 
-    return Material(
-      elevation: 4,
-      color: Colors.white,
-      borderRadius: BorderRadius.only(
-        bottomLeft: Radius.circular(borderRadius),
-        bottomRight: Radius.circular(borderRadius),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 220),
-        child: content,
-      ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 220),
+      child: content,
     );
   }
 

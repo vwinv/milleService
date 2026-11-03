@@ -313,6 +313,9 @@
   "image_gallery": "Gallery",
   "image_camera": "Camera",
   "image_camera_permission": "Camera access permission is required.",
+  "image_crop_title": "Crop photo",
+  "image_crop_done": "Done",
+  "image_crop_cancel": "Cancel",
   "doc_pick_file": "Import a file (PDF or image)",
   "doc_pick_hint": "Photo, gallery or file (PDF/JPG/PNG)"
 }

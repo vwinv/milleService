@@ -16,6 +16,7 @@ import 'package:milleservices/services/app_locale.dart';
 import 'package:milleservices/services/image_helper.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_bottom_sheet.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_photo_viewer.dart';
@@ -171,6 +172,7 @@ class _HomePrestataireState extends State<HomePrestataire> {
       final XFile? picked = await ImageHelper.pickImageWithChoice(
         context,
         _picker,
+        cropProfile: true,
       );
       if (picked == null || !mounted) return;
       setState(() => _isUploadingAvatar = true);
@@ -419,12 +421,11 @@ class _HomePrestataireState extends State<HomePrestataire> {
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: hasPhoto
-                              ? Image.network(
-                                  avatarUrl.toString(),
+                              ? AppNetworkImage(
+                                  url: avatarUrl.toString(),
                                   width: side,
                                   height: side,
                                   fit: BoxFit.cover,
-                                  alignment: Alignment.center,
                                   errorBuilder: (_, __, ___) => Center(
                                     child: Icon(
                                       Icons.person,
@@ -686,8 +687,8 @@ class _HomePrestataireState extends State<HomePrestataire> {
                                 ),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: Image.network(
-                                photo.url,
+                              child: AppNetworkImage(
+                                url: photo.url,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Icon(
                                   Icons.image_not_supported,

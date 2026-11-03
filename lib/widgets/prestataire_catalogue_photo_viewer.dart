@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:milleservices/models/prestataire_photo.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 
 /// Ouvre une photo du catalogue en plein écran (zoom pincer, balayage si plusieurs).
 void showPrestataireCataloguePhotoViewer(
@@ -91,19 +92,15 @@ class _CataloguePhotoViewerPageState extends State<_CataloguePhotoViewerPage> {
                     minScale: 0.5,
                     maxScale: 4,
                     boundaryMargin: const EdgeInsets.all(80),
-                    child: Image.network(
-                      url,
+                    child: AppNetworkImage(
+                      url: url,
                       fit: BoxFit.contain,
-                      alignment: Alignment.center,
-                      loadingBuilder: (_, child, progress) {
-                        if (progress == null) return child;
-                        return Center(
-                          child: CircularProgressIndicator(
-                            color: Utilities().colorBlue,
-                            strokeWidth: 2,
-                          ),
-                        );
-                      },
+                      placeholder: Center(
+                        child: CircularProgressIndicator(
+                          color: Utilities().colorBlue,
+                          strokeWidth: 2,
+                        ),
+                      ),
                       errorBuilder: (context, error, stackTrace) => Center(
                         child: Icon(
                           Icons.image_not_supported_outlined,

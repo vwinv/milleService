@@ -12,6 +12,7 @@ import 'package:milleservices/services/device_location_service.dart';
 import 'package:milleservices/services/image_helper.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
 import 'package:milleservices/widgets/keyboard_dismiss.dart';
 import 'package:provider/provider.dart';
@@ -377,8 +378,8 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
                       ),
                       child: AspectRatio(
                         aspectRatio: 16 / 9,
-                        child: Image.network(
-                          _demandeImageUrl!,
+                        child: AppNetworkImage(
+                          url: _demandeImageUrl!,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Container(
                             color: Colors.grey.shade200,

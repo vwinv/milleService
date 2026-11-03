@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
 import 'package:provider/provider.dart';
 import 'package:milleservices/models/user.dart';
@@ -205,12 +206,11 @@ class _ProfilParticulierState extends State<ProfilParticulier> {
                         child: ClipOval(
                           clipBehavior: Clip.antiAlias,
                           child: hasPhoto
-                              ? Image.network(
-                                  avatarUrl.toString(),
+                              ? AppNetworkImage(
+                                  url: avatarUrl.toString(),
                                   width: d,
                                   height: d,
                                   fit: BoxFit.cover,
-                                  alignment: Alignment.center,
                                   errorBuilder: (_, __, ___) => ColoredBox(
                                     color: Utilities().colorGreyLight,
                                     child: Icon(

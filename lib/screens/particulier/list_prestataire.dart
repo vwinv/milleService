@@ -6,6 +6,7 @@ import 'package:milleservices/providers/prestatairesProvider.dart';
 import 'package:milleservices/models/prestataire.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 
 class ListPrestataire extends StatelessWidget {
   const ListPrestataire({super.key});
@@ -149,7 +150,10 @@ class _PrestataireItem extends StatelessWidget {
                       '${Utilities().imagePath}ouvrier2.jpeg',
                       fit: BoxFit.cover,
                     )
-                  : Image.network(prestataire.avatarUrl!, fit: BoxFit.cover),
+                  : AppNetworkImage(
+                      url: prestataire.avatarUrl!,
+                      fit: BoxFit.cover,
+                    ),
             ),
           ),
           Padding(
@@ -195,13 +199,12 @@ class _PrestataireItem extends StatelessWidget {
                         ),
                       ),
                       if (prestataire.services.isNotEmpty) ...[
-                        SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
+                        SizedBox(height: SizeConfig.blockSizeVertical * 0.6),
                         Text(
                           prestataire.services
                               .map((s) => s.libelle)
                               .where((l) => l.isNotEmpty)
                               .join(' / '),
-                          softWrap: true,
                           style: TextStyle(
                             fontSize: SizeConfig.fontSize(
                               SizeConfig.blockSizeHorizontal * 2.8,
@@ -241,4 +244,5 @@ class _PrestataireItem extends StatelessWidget {
       ),
     );
   }
+
 }

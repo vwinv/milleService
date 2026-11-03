@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:milleservices/models/prestataire_photo.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_photo_viewer.dart';
 
 /// Liste complète du catalogue photos (particulier ou prestataire connecté).
@@ -72,8 +73,8 @@ void showPrestataireCatalogueBottomSheet(
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          p.url,
+                        child: AppNetworkImage(
+                          url: p.url,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => ColoredBox(
                             color: Utilities().colorGreyLightDark,

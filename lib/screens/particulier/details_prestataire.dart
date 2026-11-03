@@ -11,6 +11,7 @@ import 'package:milleservices/services/app_map.dart';
 import 'package:milleservices/services/map_marker_badge.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_bottom_sheet.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_photo_viewer.dart';
@@ -102,8 +103,8 @@ class _DetailsPrestataireState extends State<DetailsPrestataire> {
                       minScale: 1,
                       maxScale: 4,
                       child: Center(
-                        child: Image.network(
-                          imageUrl,
+                        child: AppNetworkImage(
+                          url: imageUrl,
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => Icon(
                             Icons.broken_image,
@@ -322,8 +323,8 @@ class _DetailsPrestataireState extends State<DetailsPrestataire> {
                                       '${Utilities().imagePath}ouvrier2.jpeg',
                                       fit: BoxFit.cover,
                                     )
-                                  : Image.network(
-                                      widget.prestataire.avatarUrl!,
+                                  : AppNetworkImage(
+                                      url: widget.prestataire.avatarUrl!,
                                       fit: BoxFit.cover,
                                     ),
                             ),
@@ -647,8 +648,8 @@ class _DetailsPrestataireState extends State<DetailsPrestataire> {
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: Image.network(
-                      photo.url,
+                    child: AppNetworkImage(
+                      url: photo.url,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Icon(
                         Icons.image_not_supported,

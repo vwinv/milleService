@@ -12,6 +12,7 @@ import 'package:milleservices/services/device_location_service.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/address_autocomplete_field.dart';
+import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
 import 'package:milleservices/widgets/keyboard_dismiss.dart';
 import 'package:provider/provider.dart';
@@ -108,11 +109,11 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
     return Consumer<HomeContentProvider>(
       builder: (context, homeContent, _) {
         final user = context.watch<UserProvider>().user;
-        final biasLat = _addressSelection?.lat ??
-            (user?.latitude is num
-                ? (user!.latitude as num).toDouble()
-                : null);
-        final biasLng = _addressSelection?.lng ??
+        final biasLat =
+            _addressSelection?.lat ??
+            (user?.latitude is num ? (user!.latitude as num).toDouble() : null);
+        final biasLng =
+            _addressSelection?.lng ??
             (user?.longitude is num
                 ? (user!.longitude as num).toDouble()
                 : null);
@@ -243,7 +244,6 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
                   height: SizeConfig.blockSizeVertical * 6,
                   borderRadius: SizeConfig.blockSizeHorizontal * 10,
                 ),
-
               ],
             ),
           ),
@@ -256,11 +256,7 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
   Future<bool> _onRechercher() async {
     final address = addressPrestationController.text.trim();
     if (address.isEmpty) {
-      Utilities().showMesage(
-        context,
-        'error',
-        'demande_address_required'.tr(),
-      );
+      Utilities().showMesage(context, 'error', 'demande_address_required'.tr());
       return false;
     }
 
@@ -353,6 +349,64 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
     );
   }
 
+  Widget _buildServiceFilterChip({
+    required ServiceCategory service,
+    required bool selected,
+  }) {
+    final name = service.libelle?.toString().trim() ?? '';
+    final iconUrl = service.icone?.trim() ?? '';
+    if (iconUrl.isEmpty) {
+      return Align(
+        alignment: Alignment.center,
+        child: _buildPillChip(label: name, selected: selected),
+      );
+    }
+    return Tooltip(
+      message: name,
+      child: Container(
+        width: double.infinity,
+        height: double.infinity,
+        padding: EdgeInsets.all(SizeConfig.blockSizeHorizontal * 2.5),
+        decoration: BoxDecoration(
+          color: selected ? Utilities().colorYellow : Colors.white,
+          borderRadius: BorderRadius.circular(
+            SizeConfig.blockSizeHorizontal * 3,
+          ),
+          border: Border.all(
+            color: selected
+                ? Utilities().colorYellow
+                : Utilities().colorGreyLightDark,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.12),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: AppNetworkImage(
+          url: iconUrl,
+          fit: BoxFit.contain,
+          placeholder: const SizedBox.shrink(),
+          errorBuilder: (_, __, ___) => Center(
+            child: Text(
+              name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Utilities().colorBlueDark,
+                fontSize: SizeConfig.fontSize(
+                  SizeConfig.blockSizeHorizontal * 2.4,
+                ),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPillChip({
     required String label,
     required bool selected,
@@ -420,53 +474,63 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
         if (_openCategories)
           SizedBox(height: SizeConfig.blockSizeVertical * 1.5),
         if (_openCategories)
-          Padding(
-            padding: EdgeInsets.only(left: SizeConfig.blockSizeHorizontal * 2),
-            child: loading
-                ? Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: SizeConfig.blockSizeVertical * 2,
+          loading
+              ? Padding(
+                  padding: EdgeInsets.symmetric(
+                    vertical: SizeConfig.blockSizeVertical * 2,
+                  ),
+                  child: const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    child: const Center(
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  )
-                : (categories.isEmpty
-                      ? Padding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: SizeConfig.blockSizeVertical * 1.5,
-                          ),
-                          child: Text(
-                            'Aucun service',
-                            style: TextStyle(
-                              color: Utilities().colorGreyDark,
-                              fontSize: SizeConfig.fontSize(
-                                SizeConfig.blockSizeHorizontal * 3,
-                              ),
+                  ),
+                )
+              : (categories.isEmpty
+                    ? Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: SizeConfig.blockSizeVertical * 1.5,
+                        ),
+                        child: Text(
+                          'Aucun service',
+                          style: TextStyle(
+                            color: Utilities().colorGreyDark,
+                            fontSize: SizeConfig.fontSize(
+                              SizeConfig.blockSizeHorizontal * 3,
                             ),
                           ),
-                        )
-                      : Wrap(
-                          spacing: SizeConfig.blockSizeHorizontal * 2.5,
-                          runSpacing: SizeConfig.blockSizeVertical * 1.5,
-                          children: List.generate(categories.length, (index) {
-                            final selected = _selectedCategorie == index;
-                            return GestureDetector(
-                              onTap: () {
-                                setState(() => _selectedCategorie = index);
-                              },
-                              child: _buildPillChip(
-                                label: categories[index].libelle,
-                                selected: selected,
-                              ),
-                            );
-                          }),
-                        )),
-          ),
+                        ),
+                      )
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          const columns = 3;
+                          final spacing = SizeConfig.blockSizeHorizontal * 2.5;
+                          final itemWidth =
+                              (constraints.maxWidth - spacing * (columns - 1)) /
+                              columns;
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: SizeConfig.blockSizeVertical * 1.5,
+                            children: List.generate(categories.length, (index) {
+                              final selected = _selectedCategorie == index;
+                              return SizedBox(
+                                width: itemWidth,
+                                height: itemWidth,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() => _selectedCategorie = index);
+                                  },
+                                  child: _buildServiceFilterChip(
+                                    service: categories[index],
+                                    selected: selected,
+                                  ),
+                                ),
+                              );
+                            }),
+                          );
+                        },
+                      )),
       ],
     );
   }
@@ -640,5 +704,4 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
       ],
     );
   }
-
 }

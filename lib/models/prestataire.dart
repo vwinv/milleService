@@ -4,6 +4,7 @@ class PrestataireServiceItem {
   final String? prestataireServiceId;
   final String libelle;
   final String slug;
+  final String? icone;
   final double? tarifHoraire;
   final String? description;
 
@@ -12,16 +13,19 @@ class PrestataireServiceItem {
     this.prestataireServiceId,
     required this.libelle,
     required this.slug,
+    this.icone,
     this.tarifHoraire,
     this.description,
   });
 
   factory PrestataireServiceItem.fromJson(Map<String, dynamic> json) {
+    final rawIcone = json['icone']?.toString().trim();
     return PrestataireServiceItem(
       id: json['id']?.toString() ?? '',
       prestataireServiceId: json['prestataireServiceId']?.toString(),
       libelle: json['libelle']?.toString() ?? '',
       slug: json['slug']?.toString() ?? '',
+      icone: (rawIcone == null || rawIcone.isEmpty) ? null : rawIcone,
       tarifHoraire: json['tarifHoraire'] != null
           ? (json['tarifHoraire'] as num).toDouble()
           : null,
