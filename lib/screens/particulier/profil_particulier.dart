@@ -14,6 +14,7 @@ import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/services/app_locale.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/deactivate_account_flow.dart';
+import 'package:milleservices/widgets/app_permissions_panel.dart';
 
 class ProfilParticulier extends StatefulWidget {
   const ProfilParticulier({super.key});
@@ -324,6 +325,11 @@ class _ProfilParticulierState extends State<ProfilParticulier> {
               currentLabel: currentLabel,
               currentCode: currentCode,
               settings: settings,
+            ),
+            SizedBox(height: SizeConfig.blockSizeVertical * 2),
+            SizedBox(
+              width: SizeConfig.blockSizeHorizontal * 88,
+              child: const AppPermissionsPanel(),
             ),
             SizedBox(height: SizeConfig.blockSizeVertical * 2.5),
             _buildSimpleTile(

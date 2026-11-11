@@ -89,6 +89,7 @@ class _LoginState extends State<Login> with TickerProviderStateMixin {
     bool isLoading = userProvider.isLoading;
 
     Future<void> handleLogin() async {
+      if (userProvider.isLoading) return;
       print("handleLogin");
       /* if (type == "particulier"
           ? formParticulierKey.currentState!.validate()
@@ -251,25 +252,17 @@ class _LoginState extends State<Login> with TickerProviderStateMixin {
                 horizontal: SizeConfig.blockSizeHorizontal * 10,
               ),
               child: CustomButton(
-                onTap: handleLogin,
+                onTap: isLoading ? null : handleLogin,
+                isLoading: isLoading,
                 title: Center(
-                  child: isLoading
-                      ? SizedBox(
-                          width: SizeConfig.blockSizeHorizontal * 5,
-                          height: SizeConfig.blockSizeHorizontal * 5,
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(
-                          "login_button".tr(),
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: SizeConfig.blockSizeHorizontal * 3,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  child: Text(
+                    "login_button".tr(),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: SizeConfig.blockSizeHorizontal * 3,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 color: Utilities().colorBlueDark,
                 borderColor: Colors.white,

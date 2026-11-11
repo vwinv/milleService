@@ -32,10 +32,17 @@ class PrestationsController {
   final dio = Dio(
     BaseOptions(
       baseUrl: Utilities().baseUrl,
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
+      // Paiement (init / SoftPay) peut attendre SamirPay côté backend.
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(minutes: 1),
+      sendTimeout: const Duration(minutes: 1),
     ),
   );
+
+  static const String _noInternetMessage =
+      'Aucune connexion internet. Vérifiez votre réseau et réessayez.';
+  static const String _unstableInternetMessage =
+      'Connexion internet instable. Vérifiez votre réseau et réessayez.';
 
   Future<bool> _checkInternetConnection() async {
     try {
@@ -46,6 +53,24 @@ class PrestationsController {
       return false;
     } on SocketException catch (_) {
       return false;
+    }
+  }
+
+  String _dioNetworkMessage(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'La connexion est trop lente ou instable. Réessayez.';
+      case DioExceptionType.connectionError:
+        return _unstableInternetMessage;
+      case DioExceptionType.unknown:
+        if (e.error is SocketException || e.error is TimeoutException) {
+          return _unstableInternetMessage;
+        }
+        return _unstableInternetMessage;
+      default:
+        return _unstableInternetMessage;
     }
   }
 
@@ -69,7 +94,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -127,7 +152,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -150,7 +175,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -195,7 +220,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -222,7 +247,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -267,7 +292,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -393,7 +418,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -483,7 +508,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -510,7 +535,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -552,13 +577,22 @@ class PrestationsController {
       );
     } on DioException catch (e) {
       _paiementLog('invoice-paid ✗ Dio ${e.response?.statusCode}');
+      if (e.response != null) {
+        return ResponseData.fromJson({
+          'success': false,
+          'data': null,
+          'status': e.response!.statusCode,
+          'message': e.response?.data is Map
+              ? (e.response!.data['message'] ?? 'Erreur serveur')
+              : 'Erreur serveur',
+          'emailNotVerified': false,
+        });
+      }
       return ResponseData.fromJson({
         'success': false,
         'data': null,
-        'status': e.response?.statusCode ?? 500,
-        'message': e.response?.data is Map
-            ? (e.response!.data['message'] ?? 'Erreur serveur')
-            : 'Erreur serveur',
+        'status': 500,
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -584,7 +618,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -652,7 +686,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -676,7 +710,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -721,7 +755,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -748,7 +782,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -798,7 +832,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -820,7 +854,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -862,7 +896,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -884,7 +918,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -925,7 +959,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -947,7 +981,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -988,7 +1022,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -1010,7 +1044,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -1052,7 +1086,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {
@@ -1075,7 +1109,7 @@ class PrestationsController {
         return ResponseData(
           success: false,
           message:
-              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+              _noInternetMessage,
           data: null,
           status: 0,
           emailNotVerified: false,
@@ -1120,7 +1154,7 @@ class PrestationsController {
         'success': false,
         'data': null,
         'status': 500,
-        'message': 'Erreur réseau',
+        'message': _dioNetworkMessage(e),
         'emailNotVerified': false,
       });
     } catch (e) {

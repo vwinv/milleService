@@ -75,7 +75,7 @@ class Prestataire {
 
     return Prestataire(
       id: json['id']?.toString() ?? '',
-      nom: json['nom']?.toString() ?? '',
+      nom: _collapseDuplicateNameTokens(json['nom']?.toString() ?? ''),
       telephone: json['telephone']?.toString(),
       bio: json['bio']?.toString(),
       avatarUrl: json['avatarUrl']?.toString(),
@@ -118,6 +118,19 @@ class Prestataire {
     if (tarifs.isEmpty) return null;
     return tarifs.reduce((a, b) => a < b ? a : b);
   }
+}
+
+/// "Moussa Moussa Diallo" → "Moussa Diallo" (bug inscription historique).
+String _collapseDuplicateNameTokens(String raw) {
+  final parts = raw.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (parts.length < 2) return raw.trim();
+  final out = <String>[parts.first];
+  for (var i = 1; i < parts.length; i++) {
+    if (out.last.toLowerCase() != parts[i].toLowerCase()) {
+      out.add(parts[i]);
+    }
+  }
+  return out.join(' ');
 }
 
 int _parseDistanceMetres(Map<String, dynamic> json) {

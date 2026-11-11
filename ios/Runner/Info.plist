@@ -44,6 +44,11 @@
 	<string>Cette application a besoin d'accéder à vos photos pour sélectionner des documents (CNI, passeport, certificat de résidence, diplôme).</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>sms</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

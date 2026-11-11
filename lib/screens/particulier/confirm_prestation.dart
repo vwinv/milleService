@@ -514,31 +514,23 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
                 ),
                 child: CustomButton(
                   title: Center(
-                    child: _isSubmitting
-                        ? SizedBox(
-                            width: SizeConfig.blockSizeHorizontal * 5,
-                            height: SizeConfig.blockSizeHorizontal * 5,
-                            child: const CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : Text(
-                            'confirm_button'.tr(),
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: SizeConfig.fontSize(
-                                SizeConfig.blockSizeHorizontal * 3.5,
-                              ),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                    child: Text(
+                      'confirm_button'.tr(),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: SizeConfig.fontSize(
+                          SizeConfig.blockSizeHorizontal * 3.5,
+                        ),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   color: Utilities().colorBlueDark,
                   borderColor: Utilities().colorBlueDark,
                   borderRadius: SizeConfig.blockSizeHorizontal * 10,
                   width: SizeConfig.blockSizeHorizontal * 80,
                   height: SizeConfig.blockSizeVertical * 6,
+                  isLoading: _isSubmitting,
                   onTap: (_isSubmitting ||
                           widget.prestataire.services.isEmpty)
                       ? null

@@ -895,25 +895,19 @@ class _SignUpState extends State<SignUp> with TickerProviderStateMixin {
                 horizontal: SizeConfig.blockSizeHorizontal * 10,
               ),
               child: CustomButton(
-                onTap: userProvider.isLoading ? null : handleSignUp,
+                onTap: (userProvider.isLoading || _signUpInProgress)
+                    ? null
+                    : handleSignUp,
+                isLoading: userProvider.isLoading || _signUpInProgress,
                 title: Center(
-                  child: userProvider.isLoading
-                      ? SizedBox(
-                          width: SizeConfig.blockSizeHorizontal * 5,
-                          height: SizeConfig.blockSizeHorizontal * 5,
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(
-                          "signup_button".tr(),
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: SizeConfig.blockSizeHorizontal * 3,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  child: Text(
+                    "signup_button".tr(),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: SizeConfig.blockSizeHorizontal * 3,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 color: Utilities().colorBlueDark,
                 borderColor: Colors.white,

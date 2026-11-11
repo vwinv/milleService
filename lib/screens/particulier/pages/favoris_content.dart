@@ -11,13 +11,17 @@ import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/customButton.dart';
 
 class FavorisContent extends StatelessWidget {
-  const FavorisContent({super.key});
+  const FavorisContent({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
     final prestatairesProvider = context.watch<PrestatairesProvider>();
     final homeContent = context.read<HomeContentProvider>();
     return SingleChildScrollView(
+      controller: scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       child: Column(
         mainAxisSize: MainAxisSize.min,

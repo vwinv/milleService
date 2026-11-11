@@ -156,6 +156,7 @@ class _HomeAbonnementState extends State<HomeAbonnement> {
   }
 
   Future<void> _commencer() async {
+    if (_localLoading) return;
     final selected = _selectedOffre;
     if (selected == null) return;
     final userProvider = context.read<UserProvider>();
@@ -500,13 +501,22 @@ class _HomeAbonnementState extends State<HomeAbonnement> {
                           ),
                           elevation: 0,
                         ),
-                        child: Text(
-                          'abonnement_start'.tr(),
-                          style: TextStyle(
-                            fontSize: SizeConfig.blockSizeHorizontal * 4,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: _localLoading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                'abonnement_start'.tr(),
+                                style: TextStyle(
+                                  fontSize: SizeConfig.blockSizeHorizontal * 4,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                       ),
                     ),
                     SizedBox(height: SizeConfig.blockSizeVertical * 2),

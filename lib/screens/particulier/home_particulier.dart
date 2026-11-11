@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:milleservices/models/prestataire.dart';
 import 'package:milleservices/providers/home_content_provider.dart';
 import 'package:milleservices/providers/prestatairesProvider.dart';
+import 'package:milleservices/providers/prestationsProvider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/screens/particulier/pages/demander_service_page.dart';
 import 'package:milleservices/screens/particulier/pages/favoris_content.dart';
@@ -17,6 +18,7 @@ import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/services/app_map.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
+import 'package:milleservices/widgets/active_prestation_bubble.dart';
 
 class HomeParticulier extends StatefulWidget {
   const HomeParticulier({super.key});
@@ -29,7 +31,22 @@ class _HomeParticulierState extends State<HomeParticulier> {
   bool _hasNewNotifications = true;
   bool _bootstrapStarted = false;
   LatLng? _deviceLatLng;
+  Timer? _activePrestationTimer;
   final GlobalKey<_HomeMapState> _homeMapKey = GlobalKey<_HomeMapState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _activePrestationTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) unawaited(_refreshActivePrestation());
+    });
+  }
+
+  @override
+  void dispose() {
+    _activePrestationTimer?.cancel();
+    super.dispose();
+  }
 
   Future<LatLng?> _resolveLocationForFavoris(UserProvider userProvider) async {
     // En mode non temps reel, on ignore les coords profile (souvent maj par GPS)
@@ -75,6 +92,7 @@ class _HomeParticulierState extends State<HomeParticulier> {
       _bootstrapStarted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_bootstrapLocationAndFavoris());
+        unawaited(_refreshActivePrestation());
       });
     }
   }
@@ -125,12 +143,21 @@ class _HomeParticulierState extends State<HomeParticulier> {
     );
   }
 
+  Future<void> _refreshActivePrestation() async {
+    if (!mounted) return;
+    final userProvider = context.read<UserProvider>();
+    if (!userProvider.isAuthenticated || userProvider.user == null) return;
+    await context.read<PrestationsProvider>().loadMyPrestations(userProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     SizeConfig().init(context);
     final user = context.watch<UserProvider>().user;
     final prenom = user?.prenom?.toString() ?? '';
     final prestatairesProvider = context.watch<PrestatairesProvider>();
+    final shortcutPrestations =
+        context.watch<PrestationsProvider>().shortcutPrestations;
 
     return Scaffold(
       appBar: AppBar(
@@ -207,65 +234,118 @@ class _HomeParticulierState extends State<HomeParticulier> {
         ],
       ),
       backgroundColor: Colors.white,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.max,
+      floatingActionButton: shortcutPrestations.isEmpty
+          ? null
+          : ActivePrestationsBubbles(
+              prestations: shortcutPrestations,
+              isPrestataire: false,
+            ),
+      floatingActionButtonLocation: const ActivePrestationsFabLocation(),
+      body: Stack(
         children: [
-          SizedBox(
-            width: double.infinity,
-            height: SizeConfig.blockSizeVertical * 35,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _HomeMap(
-                  key: _homeMapKey,
-                  user: user,
-                  favoris: prestatairesProvider.favoris,
-                  deviceLatLng: _deviceLatLng,
-                ),
-                Positioned(
-                  right: SizeConfig.blockSizeHorizontal * 2,
-                  bottom: SizeConfig.blockSizeVertical * 1,
-                  child: Material(
-                    elevation: 4,
-                    shape: const CircleBorder(),
-                    color: Colors.white,
-                    clipBehavior: Clip.antiAlias,
-                    child: IconButton(
-                      tooltip: 'Actualiser ma position GPS',
-                      icon: Icon(
-                        Icons.my_location,
-                        color: Utilities().colorBlue,
-                      ),
-                      onPressed: () {
-                        _homeMapKey.currentState?.recenterOnCurrentUser();
-                        unawaited(_refreshDeviceLocationOnly());
-                      },
-                    ),
-                  ),
-                ),
-              ],
+          Positioned.fill(
+            child: _HomeMap(
+              key: _homeMapKey,
+              user: user,
+              favoris: prestatairesProvider.favoris,
+              deviceLatLng: _deviceLatLng,
             ),
           ),
-          Expanded(
-            child: Consumer<HomeContentProvider>(
-              builder: (context, homeContent, _) {
-                return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  layoutBuilder: (currentChild, previousChildren) => Stack(
-                    alignment: Alignment.topCenter,
-                    fit: StackFit.passthrough,
-                    children: [
-                      ...previousChildren,
-                      if (currentChild != null) currentChild,
-                    ],
-                  ),
-                  child: homeContent.isDemanderService
-                      ? DemanderServicePage(key: const ValueKey('demander'))
-                      : const FavorisContent(key: ValueKey('favoris')),
-                );
-              },
+          Positioned(
+            right: SizeConfig.blockSizeHorizontal * 3,
+            top: SizeConfig.blockSizeVertical * 24,
+            child: Material(
+              elevation: 4,
+              shape: const CircleBorder(),
+              color: Colors.white,
+              clipBehavior: Clip.antiAlias,
+              child: IconButton(
+                tooltip: 'Actualiser ma position GPS',
+                icon: Icon(
+                  Icons.my_location,
+                  color: Utilities().colorBlue,
+                ),
+                onPressed: () {
+                  _homeMapKey.currentState?.recenterOnCurrentUser();
+                  unawaited(_refreshDeviceLocationOnly());
+                },
+              ),
             ),
+          ),
+          DraggableScrollableSheet(
+            initialChildSize: 0.65,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            snap: true,
+            snapSizes: const [0.45, 0.65, 0.92],
+            builder: (context, scrollController) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(
+                      SizeConfig.blockSizeHorizontal * 8,
+                    ),
+                    topRight: Radius.circular(
+                      SizeConfig.blockSizeHorizontal * 8,
+                    ),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, -2),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: SizeConfig.blockSizeVertical * 1,
+                        bottom: SizeConfig.blockSizeVertical * 0.3,
+                      ),
+                      child: Container(
+                        width: SizeConfig.blockSizeHorizontal * 12,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Utilities().colorBlueDark,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Consumer<HomeContentProvider>(
+                        builder: (context, homeContent, _) {
+                          return AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            layoutBuilder:
+                                (currentChild, previousChildren) => Stack(
+                                  alignment: Alignment.topCenter,
+                                  fit: StackFit.passthrough,
+                                  children: [
+                                    ...previousChildren,
+                                    if (currentChild != null) currentChild,
+                                  ],
+                                ),
+                            child: homeContent.isDemanderService
+                                ? DemanderServicePage(
+                                    key: const ValueKey('demander'),
+                                    scrollController: scrollController,
+                                  )
+                                : FavorisContent(
+                                    key: const ValueKey('favoris'),
+                                    scrollController: scrollController,
+                                  ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),

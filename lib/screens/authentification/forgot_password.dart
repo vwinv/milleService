@@ -188,24 +188,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               SizedBox(height: SizeConfig.blockSizeVertical * 3),
               CustomButton(
                 onTap: isLoading ? null : _submit,
+                isLoading: isLoading,
                 title: Center(
-                  child: isLoading
-                      ? SizedBox(
-                          width: SizeConfig.blockSizeHorizontal * 5,
-                          height: SizeConfig.blockSizeHorizontal * 5,
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(
-                          'Mettre à jour',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: SizeConfig.blockSizeHorizontal * 3.3,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  child: Text(
+                    'Mettre à jour',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: SizeConfig.blockSizeHorizontal * 3.3,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 color: Utilities().colorBlueDark,
                 borderColor: Colors.white,

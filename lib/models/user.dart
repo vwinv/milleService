@@ -61,11 +61,15 @@ class User {
       print(" part : ${part.toString()}");
       final p = isPrestataire ? prest : part;
       print(" p : ${p.toString()}");
+      final rawNom = p?['nom']?.toString() ?? '';
+      final displayNom = isPrestataire
+          ? _collapseDuplicateNameTokens(rawNom)
+          : rawNom;
       return User(
         id: json["id"],
         telephone: p?['telephone'],
-        prenom: p?['prenom'],
-        nom: p?['nom'],
+        prenom: isPrestataire ? null : p?['prenom'],
+        nom: displayNom,
         avatarUrl: p?['avatarUrl'],
         adresse: p?['adresse'],
         email: json["email"],
@@ -138,4 +142,17 @@ class User {
 
   static bool parseActif(dynamic value) =>
       value == true || value == 1 || value == 'true' || value == '1';
+}
+
+String _collapseDuplicateNameTokens(String raw) {
+  final parts =
+      raw.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (parts.length < 2) return raw.trim();
+  final out = <String>[parts.first];
+  for (var i = 1; i < parts.length; i++) {
+    if (out.last.toLowerCase() != parts[i].toLowerCase()) {
+      out.add(parts[i]);
+    }
+  }
+  return out.join(' ');
 }

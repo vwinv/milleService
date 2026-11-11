@@ -373,9 +373,10 @@ class Authcontroller {
         "longitude": user.longitude,
       };
       if (user.role == 'PRESTATAIRE') {
-        final prenom = (user.prenom ?? '').toString().trim();
+        // name = nom de famille / entreprise uniquement.
+        // Le backend joint avec prenom (éviter "prenom prenom nom").
         final nom = (user.nom ?? '').toString().trim();
-        body["name"] = [prenom, nom].where((s) => s.isNotEmpty).join(' ');
+        body["name"] = nom;
         if (documents != null && documents.isNotEmpty) {
           body["documents"] = documents;
         }

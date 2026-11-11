@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:milleservices/services/sizeConfig.dart';
 
 class CustomButton extends StatelessWidget {
   final Widget title;
-  Color color;
-  Color borderColor;
-  double borderRadius;
-  double width;
-  double height;
-  VoidCallback? onTap;
+  final Color color;
+  final Color borderColor;
+  final double borderRadius;
+  final double width;
+  final double height;
+  final VoidCallback? onTap;
+  /// Spinner + blocage des taps pendant une action backend.
+  final bool isLoading;
+  final Color? loadingColor;
 
-  CustomButton({
+  const CustomButton({
     super.key,
     required this.title,
     required this.color,
@@ -19,21 +21,41 @@ class CustomButton extends StatelessWidget {
     required this.width,
     required this.height,
     this.onTap,
+    this.isLoading = false,
+    this.loadingColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: color,
-          border: Border.all(color: borderColor),
-          borderRadius: BorderRadius.all(Radius.circular(borderRadius)),
+    final blocked = isLoading || onTap == null;
+    return Opacity(
+      opacity: blocked ? 0.75 : 1,
+      child: Material(
+        color: color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadius),
+          side: BorderSide(color: borderColor),
         ),
-        child: title,
+        child: InkWell(
+          onTap: blocked ? null : onTap,
+          borderRadius: BorderRadius.circular(borderRadius),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: isLoading
+                ? Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: loadingColor ?? Colors.white,
+                      ),
+                    ),
+                  )
+                : title,
+          ),
+        ),
       ),
     );
   }

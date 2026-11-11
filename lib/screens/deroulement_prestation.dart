@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:milleservices/controllers/prestationsController.dart';
 import 'package:milleservices/controllers/geocodingController.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/models/response.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
@@ -15,6 +14,7 @@ import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/services/device_location_service.dart';
 import 'package:milleservices/services/map_style.dart';
 import 'package:milleservices/services/google_route_service.dart';
+import 'package:milleservices/services/phone_launch_helper.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -48,6 +48,8 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
   bool _statusSynced = false;
   /// Masque le bouton payer juste après PayDunya, le temps de confirmer côté serveur.
   bool _paymentConfirmationPending = false;
+  /// Bloque les actions backend (arrivée / terminer / payer) pendant la requête.
+  bool _backendBusy = false;
 
   @override
   void initState() {
@@ -391,41 +393,9 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
                       },
                     ),
                   ),
-                  Container(
-                    height: SizeConfig.blockSizeVertical * 58,
-                    width: SizeConfig.blockSizeHorizontal * 95,
-                    margin: EdgeInsets.only(
-                      left: SizeConfig.blockSizeHorizontal * 2.5,
-                      right: SizeConfig.blockSizeHorizontal * 2.5,
-                      top: SizeConfig.blockSizeVertical * 35,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(
-                          SizeConfig.blockSizeHorizontal * 8,
-                        ),
-                        topRight: Radius.circular(
-                          SizeConfig.blockSizeHorizontal * 8,
-                        ),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 10,
-                          offset: const Offset(0, -2),
-                        ),
-                      ],
-                    ),
-                    child: _buildContentForStatut(
-                      prestation,
-                      displayParticulier: displayParticulier,
-                      displayPrestataire: displayPrestataire,
-                    ),
-                  ),
                   Positioned(
                     right: SizeConfig.blockSizeHorizontal * 4,
-                    top: SizeConfig.blockSizeVertical * 28,
+                    top: SizeConfig.blockSizeVertical * 10,
                     child: FloatingActionButton.small(
                       heroTag: 'recenter_particulier_btn',
                       backgroundColor: Colors.white,
@@ -449,6 +419,45 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
                       },
                       child: const Icon(Icons.my_location),
                     ),
+                  ),
+                  DraggableScrollableSheet(
+                    initialChildSize: 0.58,
+                    minChildSize: 0.42,
+                    maxChildSize: 0.92,
+                    snap: true,
+                    snapSizes: const [0.42, 0.58, 0.92],
+                    builder: (context, scrollController) {
+                      return Container(
+                        margin: EdgeInsets.symmetric(
+                          horizontal: SizeConfig.blockSizeHorizontal * 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(
+                              SizeConfig.blockSizeHorizontal * 8,
+                            ),
+                            topRight: Radius.circular(
+                              SizeConfig.blockSizeHorizontal * 8,
+                            ),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 12,
+                              offset: const Offset(0, -2),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _buildContentForStatut(
+                          prestation,
+                          displayParticulier: displayParticulier,
+                          displayPrestataire: displayPrestataire,
+                          scrollController: scrollController,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -500,6 +509,7 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
     Prestation prestation, {
     LatLng? displayParticulier,
     LatLng? displayPrestataire,
+    ScrollController? scrollController,
   }) {
     final user = context.watch<UserProvider>().user;
     final role = user?.role?.toString() ?? '';
@@ -523,50 +533,81 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
 
     final showRouteAndSummary = isAcceptee;
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildPrestataireCard(prestation, isPrestataireView: isPrestataire),
-          SizedBox(height: SizeConfig.blockSizeVertical * 2),
-          _buildStatusRow(
-            accepteVert: accepteVert,
-            enCoursVert: enCoursVert,
-            enCoursOrange: enCoursOrange,
-            enCoursChecked: enCoursChecked,
-            termineVert: termineVert,
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(
+            vertical: SizeConfig.blockSizeVertical * 1,
           ),
-          SizedBox(height: SizeConfig.blockSizeVertical * 1),
-          if (showRouteAndSummary) ...[
-            _buildRouteCard(prestation),
-            SizedBox(height: SizeConfig.blockSizeVertical * 1),
-            _buildSummaryCard(
-              prestation,
-              displayParticulier: displayParticulier,
-              displayPrestataire: displayPrestataire,
-            ),
-          ],
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: SizeConfig.blockSizeHorizontal * 5,
-              vertical: SizeConfig.blockSizeVertical * 1,
-            ),
-            child: _buildMessageAndButton(
-              prestation: prestation,
-              isEnAttente: isEnAttente,
-              isAcceptee: isAcceptee,
-              isEnCours: isEnCours,
-              isTerminee: isTerminee,
-              isPayee: isPayee,
-              isRefusee: isRefusee,
-              isAnnulee: isAnnulee,
-              isPrestataire: isPrestataire,
-              statusSynced: _statusSynced,
-              paymentConfirmationPending: _paymentConfirmationPending,
+          decoration: BoxDecoration(
+            color: Utilities().colorBlueDark,
+          ),
+          child: Center(
+            child: Container(
+              width: SizeConfig.blockSizeHorizontal * 12,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white70,
+                borderRadius: BorderRadius.circular(999),
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            controller: scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildPrestataireCard(
+                  prestation,
+                  isPrestataireView: isPrestataire,
+                ),
+                SizedBox(height: SizeConfig.blockSizeVertical * 2),
+                _buildStatusRow(
+                  accepteVert: accepteVert,
+                  enCoursVert: enCoursVert,
+                  enCoursOrange: enCoursOrange,
+                  enCoursChecked: enCoursChecked,
+                  termineVert: termineVert,
+                ),
+                SizedBox(height: SizeConfig.blockSizeVertical * 1),
+                if (showRouteAndSummary) ...[
+                  _buildRouteCard(prestation),
+                  SizedBox(height: SizeConfig.blockSizeVertical * 1),
+                  _buildSummaryCard(
+                    prestation,
+                    displayParticulier: displayParticulier,
+                    displayPrestataire: displayPrestataire,
+                  ),
+                ],
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: SizeConfig.blockSizeHorizontal * 5,
+                    vertical: SizeConfig.blockSizeVertical * 1,
+                  ),
+                  child: _buildMessageAndButton(
+                    prestation: prestation,
+                    isEnAttente: isEnAttente,
+                    isAcceptee: isAcceptee,
+                    isEnCours: isEnCours,
+                    isTerminee: isTerminee,
+                    isPayee: isPayee,
+                    isRefusee: isRefusee,
+                    isAnnulee: isAnnulee,
+                    isPrestataire: isPrestataire,
+                    statusSynced: _statusSynced,
+                    paymentConfirmationPending: _paymentConfirmationPending,
+                  ),
+                ),
+                SizedBox(height: SizeConfig.blockSizeVertical * 3),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -793,10 +834,6 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
       ),
       decoration: BoxDecoration(
         color: Utilities().colorBlueDark,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(SizeConfig.blockSizeHorizontal * 5),
-          topRight: Radius.circular(SizeConfig.blockSizeHorizontal * 5),
-        ),
       ),
       child: Row(
         children: [
@@ -1143,25 +1180,38 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
             child: SizedBox(
               height: SizeConfig.blockSizeVertical * 6,
               child: ElevatedButton(
-                onPressed: () => _onArriveADestination(prestation),
+                onPressed: _backendBusy
+                    ? null
+                    : () => _onArriveADestination(prestation),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _green,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: _green.withValues(alpha: 0.7),
+                  disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       SizeConfig.blockSizeHorizontal * 3,
                     ),
                   ),
                 ),
-                child: Text(
-                  'deroulement_arrived'.tr(),
-                  style: TextStyle(
-                    fontSize: SizeConfig.fontSize(
-                      SizeConfig.blockSizeHorizontal * 3.8,
-                    ),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: _backendBusy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'deroulement_arrived'.tr(),
+                        style: TextStyle(
+                          fontSize: SizeConfig.fontSize(
+                            SizeConfig.blockSizeHorizontal * 3.8,
+                          ),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -1171,25 +1221,38 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
             child: SizedBox(
               height: SizeConfig.blockSizeVertical * 6,
               child: ElevatedButton(
-                onPressed: () => _onTerminerPrestation(prestation),
+                onPressed: _backendBusy
+                    ? null
+                    : () => _onTerminerPrestation(prestation),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _green,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: _green.withValues(alpha: 0.7),
+                  disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       SizeConfig.blockSizeHorizontal * 3,
                     ),
                   ),
                 ),
-                child: Text(
-                  'deroulement_finish'.tr(),
-                  style: TextStyle(
-                    fontSize: SizeConfig.fontSize(
-                      SizeConfig.blockSizeHorizontal * 3.8,
-                    ),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: _backendBusy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'deroulement_finish'.tr(),
+                        style: TextStyle(
+                          fontSize: SizeConfig.fontSize(
+                            SizeConfig.blockSizeHorizontal * 3.8,
+                          ),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -1230,25 +1293,38 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
             child: SizedBox(
               height: SizeConfig.blockSizeVertical * 6,
               child: ElevatedButton(
-                onPressed: () => _onPayerIci(prestation),
+                onPressed: _backendBusy
+                    ? null
+                    : () => _onPayerIci(prestation),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _green,
                   foregroundColor: Colors.white,
+                  disabledBackgroundColor: _green.withValues(alpha: 0.7),
+                  disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       SizeConfig.blockSizeHorizontal * 3,
                     ),
                   ),
                 ),
-                child: Text(
-                  'deroulement_pay_here'.tr(),
-                  style: TextStyle(
-                    fontSize: SizeConfig.fontSize(
-                      SizeConfig.blockSizeHorizontal * 3.8,
-                    ),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: _backendBusy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'deroulement_pay_here'.tr(),
+                        style: TextStyle(
+                          fontSize: SizeConfig.fontSize(
+                            SizeConfig.blockSizeHorizontal * 3.8,
+                          ),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -1295,6 +1371,7 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
   }
 
   Future<void> _onPayerIci(Prestation prestation) async {
+    if (_backendBusy) return;
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -1314,118 +1391,127 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
       );
       return;
     }
-    await _waitForNextFrame();
-    if (!mounted) return;
-    final init = await PrestationsController.instance.initPaydunyaPaiement(
-      token,
-      prestation.id,
-    );
-    if (!mounted) return;
-    if (init.success != true || init.data is! Map) {
+    setState(() => _backendBusy = true);
+    try {
+      await _waitForNextFrame();
+      if (!mounted) return;
+      final init = await PrestationsController.instance.initPaydunyaPaiement(
+        token,
+        prestation.id,
+      );
+      if (!mounted) return;
+      if (init.success != true || init.data is! Map) {
+        Utilities().showMesage(
+          context,
+          'error',
+          init.message?.toString().isNotEmpty == true
+              ? init.message.toString()
+              : 'deroulement_mark_paid_error'.tr(),
+        );
+        return;
+      }
+      final initMap = Map<String, dynamic>.from(init.data as Map);
+      final invoiceToken = initMap['invoiceToken']?.toString().trim();
+      final checkoutUrlFallback = initMap['checkoutUrl']?.toString().trim();
+      if (invoiceToken == null || invoiceToken.isEmpty) {
+        Utilities().showMesage(
+          context,
+          'error',
+          'Paiement SamirPay indisponible. Réessayez.',
+        );
+        return;
+      }
+      // Pendant le bottom sheet, on libère le bouton (le sheet a son propre loading).
+      if (mounted) setState(() => _backendBusy = false);
+      final user = userProvider.user;
+      final ctl = PrestationsController.instance;
+      final paid = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: false,
+        backgroundColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: PaiementSoftPaySheet.topBorderRadius,
+        ),
+        builder: (ctx) => PaiementSoftPaySheet(
+          invoiceToken: invoiceToken,
+          checkoutUrlFallback: checkoutUrlFallback ?? '',
+          initialPrenom: user?.prenom?.toString() ?? '',
+          initialNom: user?.nom?.toString() ?? '',
+          initialTelephone: user?.telephone?.toString() ?? '',
+          email: user?.email?.toString(),
+          montantLabel: _money(montant),
+          onSoftPay:
+              ({
+                required String method,
+                required String prenom,
+                required String nom,
+                required String telephone,
+                String? email,
+              }) async {
+                switch (method) {
+                  case 'wave_sn':
+                    return ctl.payWithWaveSn(
+                      token: token,
+                      prestationId: prestation.id,
+                      invoiceToken: invoiceToken,
+                      prenom: prenom,
+                      nom: nom,
+                      telephone: telephone,
+                      email: email,
+                    );
+                  case 'orange_money_sn':
+                    return ctl.payWithOrangeMoneySn(
+                      token: token,
+                      prestationId: prestation.id,
+                      invoiceToken: invoiceToken,
+                      prenom: prenom,
+                      nom: nom,
+                      telephone: telephone,
+                      email: email,
+                    );
+                  case 'free_money_sn':
+                    return ctl.payWithFreeMoneySn(
+                      token: token,
+                      prestationId: prestation.id,
+                      invoiceToken: invoiceToken,
+                      prenom: prenom,
+                      nom: nom,
+                      telephone: telephone,
+                      email: email,
+                    );
+                  default:
+                    return ResponseData(
+                      success: false,
+                      message: 'Moyen inconnu',
+                      data: null,
+                      status: 400,
+                      emailNotVerified: false,
+                    );
+                }
+              },
+        ),
+      );
+      if (!mounted || paid != true) return;
+      setState(() => _paymentConfirmationPending = true);
       Utilities().showMesage(
         context,
-        'error',
-        init.message?.toString().isNotEmpty == true
-            ? init.message.toString()
-            : 'deroulement_mark_paid_error'.tr(),
+        'success',
+        'La prestation passera en « payée » après confirmation SamirPay.',
       );
-      return;
-    }
-    final initMap = Map<String, dynamic>.from(init.data as Map);
-    final invoiceToken = initMap['invoiceToken']?.toString().trim();
-    final checkoutUrlFallback = initMap['checkoutUrl']?.toString().trim();
-    if (invoiceToken == null || invoiceToken.isEmpty) {
-      Utilities().showMesage(
-        context,
-        'error',
-        'Paiement SamirPay indisponible. Réessayez.',
+      await _pollPrestationPayeeOrTimeout(
+        prestation.id,
+        token,
+        invoiceToken,
       );
-      return;
-    }
-    final user = userProvider.user;
-    final ctl = PrestationsController.instance;
-    final paid = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: false,
-      backgroundColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: PaiementSoftPaySheet.topBorderRadius,
-      ),
-      builder: (ctx) => PaiementSoftPaySheet(
-        invoiceToken: invoiceToken,
-        checkoutUrlFallback: checkoutUrlFallback ?? '',
-        initialPrenom: user?.prenom?.toString() ?? '',
-        initialNom: user?.nom?.toString() ?? '',
-        initialTelephone: user?.telephone?.toString() ?? '',
-        email: user?.email?.toString(),
-        montantLabel: _money(montant),
-        onSoftPay:
-            ({
-              required String method,
-              required String prenom,
-              required String nom,
-              required String telephone,
-              String? email,
-            }) async {
-              switch (method) {
-                case 'wave_sn':
-                  return ctl.payWithWaveSn(
-                    token: token,
-                    prestationId: prestation.id,
-                    invoiceToken: invoiceToken,
-                    prenom: prenom,
-                    nom: nom,
-                    telephone: telephone,
-                    email: email,
-                  );
-                case 'orange_money_sn':
-                  return ctl.payWithOrangeMoneySn(
-                    token: token,
-                    prestationId: prestation.id,
-                    invoiceToken: invoiceToken,
-                    prenom: prenom,
-                    nom: nom,
-                    telephone: telephone,
-                    email: email,
-                  );
-                case 'free_money_sn':
-                  return ctl.payWithFreeMoneySn(
-                    token: token,
-                    prestationId: prestation.id,
-                    invoiceToken: invoiceToken,
-                    prenom: prenom,
-                    nom: nom,
-                    telephone: telephone,
-                    email: email,
-                  );
-                default:
-                  return ResponseData(
-                    success: false,
-                    message: 'Moyen inconnu',
-                    data: null,
-                    status: 400,
-                    emailNotVerified: false,
-                  );
-              }
-            },
-      ),
-    );
-    if (!mounted || paid != true) return;
-    setState(() => _paymentConfirmationPending = true);
-    Utilities().showMesage(
-      context,
-      'success',
-      'La prestation passera en « payée » après confirmation SamirPay.',
-    );
-    await _pollPrestationPayeeOrTimeout(
-      prestation.id,
-      token,
-      invoiceToken,
-    );
-    if (mounted) {
-      setState(() => _paymentConfirmationPending = false);
+      if (mounted) {
+        setState(() => _paymentConfirmationPending = false);
+      }
+    } finally {
+      if (mounted && _backendBusy) {
+        setState(() => _backendBusy = false);
+      }
     }
   }
 
@@ -1725,6 +1811,7 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
   }
 
   Future<void> _onArriveADestination(Prestation prestation) async {
+    if (_backendBusy) return;
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -1735,64 +1822,55 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
       );
       return;
     }
-    final res = await PrestationsController.instance.demarrer(
-      token,
-      prestation.id,
-    );
-    if (!mounted) return;
-    if (res.success != true) {
+    setState(() => _backendBusy = true);
+    try {
+      final res = await PrestationsController.instance.demarrer(
+        token,
+        prestation.id,
+      );
+      if (!mounted) return;
+      if (res.success != true) {
+        Utilities().showMesage(
+          context,
+          'error',
+          res.message?.isNotEmpty == true
+              ? res.message!
+              : 'deroulement_start_error'.tr(),
+        );
+        return;
+      }
       Utilities().showMesage(
         context,
-        'error',
-        res.message?.isNotEmpty == true
-            ? res.message!
-            : 'deroulement_start_error'.tr(),
+        'success',
+        'deroulement_now_ongoing'.tr(),
       );
-      return;
+    } finally {
+      if (mounted) setState(() => _backendBusy = false);
     }
-    // Le polling de PrestationsProvider mettra à jour l'écran automatiquement.
-    Utilities().showMesage(context, 'success', 'deroulement_now_ongoing'.tr());
   }
 
   Future<void> _onCallPressed(
     Prestation prestation,
     bool isPrestataireView,
   ) async {
-    // Côté particulier : on appelle le prestataire.
-    // Côté prestataire : on appelle le particulier.
     final phone = isPrestataireView
-        ? prestation.particulier?.telephone?.toString()
-        : prestation.prestataire?.telephone?.toString();
-    if (phone == null || phone.trim().isEmpty) {
-      Utilities().showMesage(
-        context,
-        'error',
-        'deroulement_phone_unavailable'.tr(),
-      );
-      return;
-    }
-    final uri = Uri(scheme: 'tel', path: phone.trim());
-    if (!await canLaunchUrl(uri)) {
-      Utilities().showMesage(
-        context,
-        'error',
-        'deroulement_phone_app_error'.tr(),
-      );
-      return;
-    }
-    await launchUrl(uri);
+        ? prestation.particulier?.telephone
+        : prestation.prestataire?.telephone;
+    await PhoneLaunchHelper.call(context, phone);
   }
 
   Future<void> _onChatPressed(
     Prestation prestation,
     bool isPrestataireView,
   ) async {
-    // Chat en temps réel non encore implémenté.
-    // On affiche un message d'information pour l'instant.
-    Utilities().showMesage(context, 'infos', 'deroulement_messaging_soon'.tr());
+    final phone = isPrestataireView
+        ? prestation.particulier?.telephone
+        : prestation.prestataire?.telephone;
+    await PhoneLaunchHelper.sms(context, phone);
   }
 
   Future<void> _onTerminerPrestation(Prestation prestation) async {
+    if (_backendBusy) return;
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -1803,26 +1881,31 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
       );
       return;
     }
-    final res = await PrestationsController.instance.terminer(
-      token,
-      prestation.id,
-    );
-    if (!mounted) return;
-    if (res.success != true) {
+    setState(() => _backendBusy = true);
+    try {
+      final res = await PrestationsController.instance.terminer(
+        token,
+        prestation.id,
+      );
+      if (!mounted) return;
+      if (res.success != true) {
+        Utilities().showMesage(
+          context,
+          'error',
+          res.message?.isNotEmpty == true
+              ? res.message!
+              : 'deroulement_finish_error'.tr(),
+        );
+        return;
+      }
       Utilities().showMesage(
         context,
-        'error',
-        res.message?.isNotEmpty == true
-            ? res.message!
-            : 'deroulement_finish_error'.tr(),
+        'success',
+        'deroulement_marked_completed'.tr(),
       );
-      return;
+    } finally {
+      if (mounted) setState(() => _backendBusy = false);
     }
-    Utilities().showMesage(
-      context,
-      'success',
-      'deroulement_marked_completed'.tr(),
-    );
   }
 
   /// La réponse d'annulation n'a pas les coordonnées. On garde le détail

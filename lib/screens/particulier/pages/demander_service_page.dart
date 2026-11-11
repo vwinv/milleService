@@ -18,7 +18,9 @@ import 'package:milleservices/widgets/keyboard_dismiss.dart';
 import 'package:provider/provider.dart';
 
 class DemanderServicePage extends StatefulWidget {
-  const DemanderServicePage({super.key});
+  const DemanderServicePage({super.key, this.scrollController});
+
+  final ScrollController? scrollController;
 
   @override
   State<DemanderServicePage> createState() => _DemanderServicePageState();
@@ -119,6 +121,8 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
                 : null);
 
         return KeyboardDismissScrollView(
+          controller: widget.scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: SizeConfig.blockSizeHorizontal * 5,
@@ -355,7 +359,12 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
   }) {
     final name = service.libelle?.toString().trim() ?? '';
     final iconUrl = service.icone?.trim() ?? '';
-    if (iconUrl.isEmpty) {
+    final iconUri = Uri.tryParse(iconUrl);
+    final validNetworkIcon =
+        iconUri != null &&
+        (iconUri.scheme == 'https' || iconUri.scheme == 'http') &&
+        iconUri.host.isNotEmpty;
+    if (!validNetworkIcon) {
       return Align(
         alignment: Alignment.center,
         child: _buildPillChip(label: name, selected: selected),
@@ -502,32 +511,32 @@ class _DemanderServicePageState extends State<DemanderServicePage> {
                           ),
                         ),
                       )
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          const columns = 3;
-                          final spacing = SizeConfig.blockSizeHorizontal * 2.5;
-                          final itemWidth =
-                              (constraints.maxWidth - spacing * (columns - 1)) /
-                              columns;
-                          return Wrap(
-                            spacing: spacing,
-                            runSpacing: SizeConfig.blockSizeVertical * 1.5,
-                            children: List.generate(categories.length, (index) {
-                              final selected = _selectedCategorie == index;
-                              return SizedBox(
-                                width: itemWidth,
-                                height: itemWidth,
-                                child: GestureDetector(
-                                  onTap: () {
-                                    setState(() => _selectedCategorie = index);
-                                  },
-                                  child: _buildServiceFilterChip(
-                                    service: categories[index],
-                                    selected: selected,
-                                  ),
-                                ),
-                              );
-                            }),
+                    : GridView.builder(
+                        shrinkWrap: true,
+                        primary: false,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: categories.length,
+                        gridDelegate:
+                            SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              crossAxisSpacing:
+                                  SizeConfig.blockSizeHorizontal * 2.5,
+                              mainAxisSpacing:
+                                  SizeConfig.blockSizeVertical * 1.5,
+                              childAspectRatio: 1,
+                            ),
+                        itemBuilder: (context, index) {
+                          final service = categories[index];
+                          final selected = _selectedCategorie == index;
+                          return GestureDetector(
+                            key: ValueKey(service.id),
+                            onTap: () {
+                              setState(() => _selectedCategorie = index);
+                            },
+                            child: _buildServiceFilterChip(
+                              service: service,
+                              selected: selected,
+                            ),
                           );
                         },
                       )),

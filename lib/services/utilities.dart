@@ -88,9 +88,12 @@ class Utilities {
             : (type == "infos"
                   ? Color.fromARGB(255, 55, 142, 255)
                   : Color(0XFFFF0606)),
-        behavior: SnackBarBehavior.floating,
+        // Une SnackBar flottante peut être positionnée hors écran lorsque le
+        // clavier est ouvert ou que le message est long. Le mode fixed reste
+        // contraint par le Scaffold et évite l'assertion Flutter
+        // « Floating SnackBar presented off screen ».
+        behavior: SnackBarBehavior.fixed,
         duration: Duration(seconds: 4),
-        margin: EdgeInsets.all(SizeConfig.blockSizeHorizontal * 5),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(
             SizeConfig.blockSizeHorizontal * 2,

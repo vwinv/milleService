@@ -72,7 +72,11 @@ class _AppRootState extends State<AppRoot> {
       title: 'Mille Services',
       scrollBehavior: const AppScrollBehavior(),
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.deepPurple,
+        ).copyWith(surface: Colors.white),
+        scaffoldBackgroundColor: Colors.white,
+        canvasColor: Colors.white,
       ),
       routerConfig: router,
       localizationsDelegates: context.localizationDelegates,

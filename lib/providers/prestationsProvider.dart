@@ -15,6 +15,49 @@ class PrestationsProvider extends ChangeNotifier {
   final List<Prestation> _myPrestations = [];
   List<Prestation> get myPrestations => List.unmodifiable(_myPrestations);
 
+  /// Prestation à reprendre rapidement depuis l'accueil.
+  /// Une prestation démarrée est prioritaire sur une prestation acceptée.
+  Prestation? get activePrestation {
+    final active = _myPrestations
+        .where((p) => p.isEnCours || p.isAcceptee)
+        .toList();
+    if (active.isEmpty) return null;
+    active.sort((a, b) {
+      if (a.isEnCours != b.isEnCours) return a.isEnCours ? -1 : 1;
+      final aDate = a.startedAt ?? a.acceptedAt ?? a.createdAt;
+      final bDate = b.startedAt ?? b.acceptedAt ?? b.createdAt;
+      return (bDate ?? DateTime(0)).compareTo(aDate ?? DateTime(0));
+    });
+    return active.first;
+  }
+
+  /// Toutes les prestations nécessitant encore une action utilisateur.
+  List<Prestation> get shortcutPrestations {
+    final items = _myPrestations
+        .where(
+          (p) =>
+              p.isEnAttente ||
+              p.isAcceptee ||
+              p.isEnCours ||
+              (p.isTerminee && !p.isPayee),
+        )
+        .toList();
+    int priority(Prestation p) {
+      if (p.isEnCours || p.isAcceptee) return 0;
+      if (p.isTerminee) return 1;
+      return 2;
+    }
+
+    items.sort((a, b) {
+      final byStatus = priority(a).compareTo(priority(b));
+      if (byStatus != 0) return byStatus;
+      final aDate = a.startedAt ?? a.acceptedAt ?? a.createdAt;
+      final bDate = b.startedAt ?? b.acceptedAt ?? b.createdAt;
+      return (bDate ?? DateTime(0)).compareTo(aDate ?? DateTime(0));
+    });
+    return List.unmodifiable(items);
+  }
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 

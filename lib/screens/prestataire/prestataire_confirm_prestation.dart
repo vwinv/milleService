@@ -5,6 +5,7 @@ import 'package:milleservices/controllers/prestationsController.dart';
 import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
+import 'package:milleservices/services/phone_launch_helper.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/app_network_image.dart';
@@ -32,15 +33,33 @@ class _PrestataireConfirmPrestationState
   bool _hasNewNotifications = false;
   Timer? _watchTimer;
   bool _closedBecauseCancelled = false;
+  late Prestation _prestation;
 
   @override
   void initState() {
     super.initState();
+    _prestation = widget.prestation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_refreshPrestation());
       unawaited(_watchCancellation());
     });
     _watchTimer = Timer.periodic(const Duration(seconds: 3), (_) {
       unawaited(_watchCancellation());
+    });
+  }
+
+  Future<void> _refreshPrestation() async {
+    final token = context.read<UserProvider>().token;
+    if (token == null || token.isEmpty) return;
+    final res = await _prestationsController.getPrestationById(
+      token,
+      widget.prestation.id,
+    );
+    if (!mounted || res.success != true || res.data is! Map) return;
+    setState(() {
+      _prestation = Prestation.fromJson(
+        Map<String, dynamic>.from(res.data as Map),
+      );
     });
   }
 
@@ -77,6 +96,7 @@ class _PrestataireConfirmPrestationState
   }
 
   Future<void> _accepter() async {
+    if (_isAccepting || _isRefusing) return;
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -114,19 +134,20 @@ class _PrestataireConfirmPrestationState
       );
       return;
     }
-    Prestation updated = widget.prestation;
+    Prestation updated = _prestation;
     final data = res.data;
     if (data is Map) {
       try {
         updated = Prestation.fromJson(Map<String, dynamic>.from(data));
       } catch (_) {
-        updated = widget.prestation;
+        updated = _prestation;
       }
     }
     AppNavigation.goPrestatairePrestation(context, updated);
   }
 
   Future<void> _refuser() async {
+    if (_isAccepting || _isRefusing) return;
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -168,7 +189,7 @@ class _PrestataireConfirmPrestationState
   @override
   Widget build(BuildContext context) {
     SizeConfig().init(context);
-    final p = widget.prestation;
+    final p = _prestation;
     final clientNom = p.particulier?.displayName ?? '—';
     final typeTache = p.typeDeTache ?? p.service?.libelle ?? '—';
     final adresse =
@@ -270,13 +291,27 @@ class _PrestataireConfirmPrestationState
                         _contactIcon(
                           Icons.phone,
                           color: Utilities().colorYellow,
-                          onTap: () {},
+                          onTap: () {
+                            unawaited(
+                              PhoneLaunchHelper.call(
+                                context,
+                                _prestation.particulier?.telephone,
+                              ),
+                            );
+                          },
                         ),
                         SizedBox(width: SizeConfig.blockSizeHorizontal * 2),
                         _contactIcon(
                           Icons.chat,
                           color: Colors.green[700]!,
-                          onTap: () {},
+                          onTap: () {
+                            unawaited(
+                              PhoneLaunchHelper.sms(
+                                context,
+                                _prestation.particulier?.telephone,
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -437,61 +472,46 @@ class _PrestataireConfirmPrestationState
                 children: [
                   CustomButton(
                     title: Center(
-                      child: _isAccepting
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Text(
-                              'Accepter',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: SizeConfig.fontSize(
-                                  SizeConfig.blockSizeHorizontal * 3.5,
-                                ),
-                              ),
-                            ),
+                      child: Text(
+                        'Accepter',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: SizeConfig.fontSize(
+                            SizeConfig.blockSizeHorizontal * 3.5,
+                          ),
+                        ),
+                      ),
                     ),
                     color: Utilities().colorBlueDark,
                     borderColor: Utilities().colorBlueDark,
                     borderRadius: SizeConfig.blockSizeHorizontal * 10,
                     width: SizeConfig.blockSizeHorizontal * 40,
                     height: SizeConfig.blockSizeVertical * 6,
-                    onTap: _accepter,
+                    isLoading: _isAccepting,
+                    onTap: (_isAccepting || _isRefusing) ? null : _accepter,
                   ),
                   CustomButton(
                     title: Center(
-                      child: _isRefusing
-                          ? SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.red.shade400,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : Text(
-                              'Refuser',
-                              style: TextStyle(
-                                color: Color(0xFFE10606),
-                                fontWeight: FontWeight.bold,
-                                fontSize: SizeConfig.fontSize(
-                                  SizeConfig.blockSizeHorizontal * 3.5,
-                                ),
-                              ),
-                            ),
+                      child: Text(
+                        'Refuser',
+                        style: TextStyle(
+                          color: Color(0xFFE10606),
+                          fontWeight: FontWeight.bold,
+                          fontSize: SizeConfig.fontSize(
+                            SizeConfig.blockSizeHorizontal * 3.5,
+                          ),
+                        ),
+                      ),
                     ),
                     color: Colors.transparent,
                     borderColor: Color(0xFFE10606),
                     borderRadius: SizeConfig.blockSizeHorizontal * 10,
                     width: SizeConfig.blockSizeHorizontal * 40,
                     height: SizeConfig.blockSizeVertical * 6,
-                    onTap: _refuser,
+                    isLoading: _isRefusing,
+                    loadingColor: const Color(0xFFE10606),
+                    onTap: (_isAccepting || _isRefusing) ? null : _refuser,
                   ),
                 ],
               ),

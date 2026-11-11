@@ -18,6 +18,8 @@ import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/customButton.dart';
+import 'package:milleservices/widgets/app_permissions_panel.dart';
+import 'package:milleservices/widgets/active_prestation_bubble.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_bottom_sheet.dart';
 import 'package:milleservices/widgets/prestataire_catalogue_photo_viewer.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +54,7 @@ class _HomePrestataireState extends State<HomePrestataire> {
     _statsTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) {
         _loadPrestationStats();
+        unawaited(_loadActivePrestation());
       }
     });
     if (Utilities.useRealtimeLocation) {
@@ -79,6 +82,7 @@ class _HomePrestataireState extends State<HomePrestataire> {
       return;
     }
     _loadPrestationStats();
+    unawaited(_loadActivePrestation());
     _loadCataloguePhotos();
     if (Utilities.useRealtimeLocation) {
       unawaited(_syncPrestataireGps());
@@ -113,6 +117,12 @@ class _HomePrestataireState extends State<HomePrestataire> {
         _prestationsTerminees = _parseInt(data['terminee']);
       });
     }
+  }
+
+  Future<void> _loadActivePrestation() async {
+    if (!mounted) return;
+    final userProvider = context.read<UserProvider>();
+    await context.read<PrestationsProvider>().loadMyPrestations(userProvider);
   }
 
   int? _parseInt(dynamic v) {
@@ -315,6 +325,8 @@ class _HomePrestataireState extends State<HomePrestataire> {
     final currentCode =
         settings.selectedLocale?.languageCode ?? context.locale.languageCode;
     final currentLabel = currentCode == 'en' ? 'profil_lang_en'.tr() : 'profil_lang_fr'.tr();
+    final shortcutPrestations =
+        context.watch<PrestationsProvider>().shortcutPrestations;
 
     return Scaffold(
       appBar: AppBar(
@@ -364,6 +376,13 @@ class _HomePrestataireState extends State<HomePrestataire> {
         ],
       ),
       backgroundColor: Colors.white,
+      floatingActionButton: shortcutPrestations.isEmpty
+          ? null
+          : ActivePrestationsBubbles(
+              prestations: shortcutPrestations,
+              isPrestataire: true,
+            ),
+      floatingActionButtonLocation: const ActivePrestationsFabLocation(),
       body: SizedBox(
         width: SizeConfig.blockSizeHorizontal * 100,
         height: SizeConfig.blockSizeVertical * 100,
@@ -937,6 +956,17 @@ child: Text(
                   currentLabel: currentLabel,
                   currentCode: currentCode,
                   settings: settings,
+                ),
+              ),
+              SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: SizeConfig.blockSizeHorizontal * 5,
+                ),
+                child: AppPermissionsPanel(
+                  backgroundColor: Utilities().colorGreyLightDark,
+                  borderColor: Utilities().colorGreyLightDark,
+                  borderRadius: SizeConfig.blockSizeHorizontal * 10,
                 ),
               ),
               SizedBox(height: SizeConfig.blockSizeVertical * 2),
