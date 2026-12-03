@@ -3,6 +3,7 @@ abstract final class AppRoutes {
   static const loading = '/loading';
   static const welcome = '/welcome';
   static const chooseProfile = '/choose-profile';
+  static const chooseCurrency = '/choose-currency';
   static const login = '/login';
   static const loginParticulier = '/login/particulier';
   static const signup = '/signup';
@@ -21,7 +22,12 @@ abstract final class AppRoutes {
   static String particulierPrestation(String prestationId) =>
       '/particulier/prestations/$prestationId';
 
+  static String particulierPaiement(String prestationId) =>
+      '/particulier/prestations/$prestationId/paiement';
+
   static const prestataireHome = '/prestataire';
+  static const prestataireActivation = '/prestataire/activation';
+  static const prestatairePersonalInfos = '/prestataire/infos-personnelles';
   static const prestataireDocuments = '/prestataire/documents';
   static const prestataireCompleteDocuments = '/prestataire/complete-documents';
   static const prestataireValidation = '/prestataire/validation';
@@ -32,6 +38,7 @@ abstract final class AppRoutes {
       '/prestataire/prestations/$prestationId';
 
   static const prestataireWallet = '/prestataire/wallet';
+  static const prestataireOffres = '/prestataire/offres';
   static const prestataireConfirmPrestation = '/prestataire/confirm-prestation';
 
   static const profil = '/profil';
@@ -42,6 +49,7 @@ abstract final class AppRoutes {
   static const authPaths = {
     welcome,
     chooseProfile,
+    chooseCurrency,
     login,
     loginParticulier,
     signup,
@@ -52,6 +60,7 @@ abstract final class AppRoutes {
     loading,
     welcome,
     chooseProfile,
+    chooseCurrency,
     settings,
     login,
     loginParticulier,
@@ -80,6 +89,7 @@ abstract final class AppRoutes {
   static bool isPrestataireRouteRequiringActiveAbonnement(String location) {
     if (location == prestataireHome) return true;
     if (location == prestataireWallet) return true;
+    if (location == prestataireOffres) return true;
     if (location == historique) return true;
     if (location == prestataireConfirmPrestation) return true;
     if (location.startsWith('/prestataire/prestations/')) return true;

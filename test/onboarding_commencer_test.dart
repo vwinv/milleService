@@ -32,15 +32,21 @@ void main() {
   testWidgets('Commencer flow welcome to settings', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('welcome_start'.tr()));
+    await tester.tap(find.text('onboarding_next'.tr()).hitTestable());
     await tester.pumpAndSettle();
-
-    await tester.tap(find.text('choose_profile_continue'.tr()));
+    await tester.tap(find.text('onboarding_next'.tr()).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('welcome_start'.tr()).hitTestable());
     await tester.pumpAndSettle();
 
     expect(find.text('settings_choose_language'.tr()), findsOneWidget);
 
-    await tester.tap(find.text('abonnement_start'.tr()));
+    await tester.tap(find.text('choose_profile_continue'.tr()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('choose_profile_question'.tr()), findsOneWidget);
+
+    await tester.tap(find.text('choose_profile_continue'.tr()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 

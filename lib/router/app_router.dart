@@ -9,8 +9,9 @@ import 'package:milleservices/router/app_redirect.dart';
 import 'package:milleservices/router/app_routes.dart';
 import 'package:milleservices/router/route_extras.dart';
 import 'package:milleservices/screens/authentification/forgot_password.dart';
-import 'package:milleservices/screens/authentification/login.dart';
-import 'package:milleservices/screens/authentification/signup.dart';
+import 'package:milleservices/screens/authentification/client_auth_page.dart';
+import 'package:milleservices/screens/prestataire/prestataire_activation_page.dart';
+import 'package:milleservices/screens/prestataire/prestataire_personal_infos_page.dart';
 import 'package:milleservices/screens/deroulement_prestation_entry.dart';
 import 'package:milleservices/screens/edit_infos.dart';
 import 'package:milleservices/screens/historique.dart';
@@ -19,15 +20,17 @@ import 'package:milleservices/screens/particulier/confirm_prestation.dart';
 import 'package:milleservices/screens/particulier/details_prestataire.dart';
 import 'package:milleservices/screens/particulier/home_particulier.dart';
 import 'package:milleservices/screens/particulier/list_prestataire.dart';
+import 'package:milleservices/screens/particulier/paiement_recap_entry.dart';
 import 'package:milleservices/screens/particulier/profil_particulier.dart';
-import 'package:milleservices/screens/prestataire/home_abonnement.dart';
-import 'package:milleservices/screens/prestataire/home_prestataire.dart';
+import 'package:milleservices/screens/prestataire/prestataire_home_page.dart';
 import 'package:milleservices/screens/prestataire/prestataire_confirm_prestation.dart';
+import 'package:milleservices/screens/prestataire/prestataire_offres.dart';
 import 'package:milleservices/screens/prestataire/prestataire_complete_documents.dart';
 import 'package:milleservices/screens/prestataire/prestataire_upload_documents.dart';
 import 'package:milleservices/screens/prestataire/prestataire_validate_profil.dart';
 import 'package:milleservices/screens/prestataire/wallet.dart';
 import 'package:milleservices/screens/settings.dart';
+import 'package:milleservices/screens/choose_currency.dart';
 import 'package:milleservices/screens/choose_profile.dart';
 import 'package:milleservices/screens/welcome.dart';
 import 'package:milleservices/services/app_bootstrap.dart';
@@ -82,22 +85,30 @@ GoRouter createAppRouter({
         builder: (_, __) => const ChooseProfile(),
       ),
       GoRoute(
+        path: AppRoutes.chooseCurrency,
+        builder: (_, __) => const ChooseCurrency(),
+      ),
+      GoRoute(
         path: AppRoutes.login,
-        builder: (_, __) => const Login(role: LoginRole.prestataire),
+        builder: (_, __) => const ClientAuthPage(
+          role: ClientAuthRole.prestataire,
+        ),
       ),
       GoRoute(
         path: AppRoutes.loginParticulier,
-        builder: (_, __) => const Login(role: LoginRole.particulier),
+        builder: (_, __) => const ClientAuthPage(),
       ),
       GoRoute(
         path: AppRoutes.signup,
         builder: (context, state) {
           final role = state.uri.queryParameters['role'];
-          return SignUp(
-            initialRole: role == 'particulier'
-                ? SignUpRole.particulier
-                : SignUpRole.prestataire,
-          );
+          if (role == 'prestataire') {
+            return const ClientAuthPage(
+              initialSignUp: true,
+              role: ClientAuthRole.prestataire,
+            );
+          }
+          return const ClientAuthPage(initialSignUp: true);
         },
       ),
       GoRoute(
@@ -135,10 +146,25 @@ GoRouter createAppRouter({
               prestataireServiceId: extra.prestataireServiceId,
               serviceLibelle: extra.serviceLibelle,
               adresseParticulier: extra.adresseParticulier,
+              latitude: extra.latitude,
+              longitude: extra.longitude,
+              offrePrestationIds: extra.offrePrestationIds,
             );
           }
           return const _RouteErrorScreen(
             message: 'Données de confirmation manquantes.',
+          );
+        },
+      ),
+      GoRoute(
+        path: '/particulier/prestations/:id/paiement',
+        builder: (context, state) {
+          final id = state.pathParameters['id'] ?? '';
+          final extra = state.extra;
+          final prestation = extra is Prestation ? extra : null;
+          return PaiementRecapEntry(
+            prestationId: id,
+            initial: prestation,
           );
         },
       ),
@@ -156,7 +182,15 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.prestataireHome,
-        builder: (_, __) => const HomePrestataire(),
+        builder: (_, __) => const PrestataireHomePage(),
+      ),
+      GoRoute(
+        path: AppRoutes.prestataireActivation,
+        builder: (_, __) => const PrestataireActivationPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.prestatairePersonalInfos,
+        builder: (_, __) => const PrestatairePersonalInfosPage(),
       ),
       GoRoute(
         path: AppRoutes.prestataireDocuments,
@@ -176,7 +210,8 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.prestataireAbonnement,
-        builder: (_, __) => const HomeAbonnement(),
+        // Écran de choix d'abonnement retiré : redirection vers l'accueil.
+        redirect: (_, __) => AppRoutes.prestataireHome,
       ),
       GoRoute(
         path: '/prestataire/prestations/:id',
@@ -203,6 +238,10 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(path: AppRoutes.prestataireWallet, builder: (_, __) => Wallet()),
+      GoRoute(
+        path: AppRoutes.prestataireOffres,
+        builder: (_, __) => const PrestataireOffres(),
+      ),
       GoRoute(path: AppRoutes.profil, builder: (_, __) => ProfilParticulier()),
       GoRoute(
         path: AppRoutes.notifications,

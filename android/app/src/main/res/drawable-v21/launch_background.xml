@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Composition alignée sur LaunchScreen iOS / AppLaunchScreen Flutter :
+     fond navy + logo centré + footer (tagline, dots, © MEGA-SN). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo" />
+    </item>
+    <item android:bottom="28dp">
+        <bitmap
+            android:gravity="bottom|center_horizontal"
+            android:src="@drawable/splash_footer" />
+    </item>
 </layer-list>

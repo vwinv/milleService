@@ -2,6 +2,7 @@ import Flutter
 import FirebaseCore
 import GoogleMaps
 import UIKit
+import UserNotifications
 import flutter_foreground_task
 
 @main
@@ -15,6 +16,12 @@ import flutter_foreground_task
     }
 
     FirebaseApp.configure()
+    // Nécessaire pour recevoir les push quand l'app est en arrière-plan / fermée.
+    if #available(iOS 10.0, *) {
+      UNUserNotificationCenter.current().delegate = self
+    }
+    application.registerForRemoteNotifications()
+
     GeneratedPluginRegistrant.register(with: self)
     SwiftFlutterForegroundTaskPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)

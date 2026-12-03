@@ -9,20 +9,48 @@
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
-                    <layoutGuides>
-                        <viewControllerLayoutGuide type="top" id="Ydg-fD-yQy"/>
-                        <viewControllerLayoutGuide type="bottom" id="xbc-2k-c8Z"/>
-                    </layoutGuides>
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <rect key="frame" x="0.0" y="0.0" width="430" height="932"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" image="LaunchImage" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
+                            <imageView opaque="NO" clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchLogo" translatesAutoresizingMaskIntoConstraints="NO" id="logo-view">
+                                <rect key="frame" x="110" y="415" width="210" height="102"/>
                             </imageView>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="1000" verticalCompressionResistancePriority="1000" text="Le bon professionnel, près de chez vous" textAlignment="center" lineBreakMode="tailTruncation" numberOfLines="2" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="tagline-label">
+                                <rect key="frame" x="24" y="839" width="382" height="22"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="15"/>
+                                <color key="textColor" red="0.835" green="0.847" blue="0.910" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <imageView opaque="NO" clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LaunchDots" translatesAutoresizingMaskIntoConstraints="NO" id="dots-view">
+                                <rect key="frame" x="196.5" y="857" width="37" height="7"/>
+                            </imageView>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="1000" text="© MEGA-SN" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="copyright-label">
+                                <rect key="frame" x="24" y="886" width="382" height="14"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="11"/>
+                                <color key="textColor" red="1" green="1" blue="1" alpha="0.333" colorSpace="custom" customColorSpace="sRGB"/>
+                                <nil key="highlightedColor"/>
+                            </label>
                         </subviews>
                         <color key="backgroundColor" red="0.00784313725490196" green="0.043137254901960784" blue="0.3176470588235294" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
-                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="1a2-6s-vTC"/>
-                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="4X2-HB-R7a"/>
+                            <constraint firstItem="logo-view" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="logo-cx"/>
+                            <constraint firstItem="logo-view" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="logo-cy"/>
+                            <constraint firstItem="logo-view" firstAttribute="width" constant="210" id="logo-w"/>
+                            <constraint firstItem="logo-view" firstAttribute="height" constant="102" id="logo-h"/>
+                            <constraint firstItem="tagline-label" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" constant="24" id="tag-l"/>
+                            <constraint firstItem="Ze5-6b-2t3" firstAttribute="trailing" secondItem="tagline-label" secondAttribute="trailing" constant="24" id="tag-r"/>
+                            <constraint firstItem="tagline-label" firstAttribute="height" constant="22" id="tag-h"/>
+                            <constraint firstItem="dots-view" firstAttribute="top" secondItem="tagline-label" secondAttribute="bottom" constant="18" id="dots-top"/>
+                            <constraint firstItem="dots-view" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="dots-cx"/>
+                            <constraint firstItem="dots-view" firstAttribute="width" constant="37" id="dots-w"/>
+                            <constraint firstItem="dots-view" firstAttribute="height" constant="7" id="dots-h"/>
+                            <constraint firstItem="copyright-label" firstAttribute="top" secondItem="dots-view" secondAttribute="bottom" constant="22" id="copy-top"/>
+                            <constraint firstItem="copyright-label" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" constant="24" id="copy-l"/>
+                            <constraint firstItem="Ze5-6b-2t3" firstAttribute="trailing" secondItem="copyright-label" secondAttribute="trailing" constant="24" id="copy-r"/>
+                            <constraint firstItem="copyright-label" firstAttribute="height" constant="14" id="copy-h"/>
+                            <constraint firstItem="Ze5-6b-2t3" firstAttribute="bottom" secondItem="copyright-label" secondAttribute="bottom" constant="28" id="copy-bottom"/>
+                            <constraint firstItem="tagline-label" firstAttribute="top" relation="greaterThanOrEqual" secondItem="logo-view" secondAttribute="bottom" constant="24" id="tag-below-logo"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -32,6 +60,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchImage" width="168" height="185"/>
+        <image name="LaunchLogo" width="210" height="102"/>
+        <image name="LaunchDots" width="37" height="7"/>
     </resources>
 </document>

@@ -32,6 +32,7 @@ class PrestationsProvider extends ChangeNotifier {
   }
 
   /// Toutes les prestations nécessitant encore une action utilisateur.
+  /// Tri : date de demande (`createdAt`) décroissante.
   List<Prestation> get shortcutPrestations {
     final items = _myPrestations
         .where(
@@ -42,18 +43,10 @@ class PrestationsProvider extends ChangeNotifier {
               (p.isTerminee && !p.isPayee),
         )
         .toList();
-    int priority(Prestation p) {
-      if (p.isEnCours || p.isAcceptee) return 0;
-      if (p.isTerminee) return 1;
-      return 2;
-    }
-
     items.sort((a, b) {
-      final byStatus = priority(a).compareTo(priority(b));
-      if (byStatus != 0) return byStatus;
-      final aDate = a.startedAt ?? a.acceptedAt ?? a.createdAt;
-      final bDate = b.startedAt ?? b.acceptedAt ?? b.createdAt;
-      return (bDate ?? DateTime(0)).compareTo(aDate ?? DateTime(0));
+      final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
     });
     return List.unmodifiable(items);
   }

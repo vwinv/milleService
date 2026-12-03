@@ -30,19 +30,7 @@ String? resolveAppRedirect({
       userProvider.isAuthenticated && userProvider.user != null;
 
   if (!authenticated) {
-    if (settingsProvider.locale == null &&
-        matchedLocation != AppRoutes.settings) {
-      if (AppRoutes.isGuestAccessiblePath(matchedLocation) &&
-          matchedLocation != AppRoutes.loading) {
-        return null;
-      }
-      return AppRoutes.welcome;
-    }
-    if (AppRoutes.isGuestAccessiblePath(matchedLocation) &&
-        matchedLocation != AppRoutes.loading) {
-      return null;
-    }
-    return AppRoutes.welcome;
+    return _guestRedirect(settingsProvider, matchedLocation);
   }
 
   if (settingsProvider.locale == null &&
@@ -53,21 +41,26 @@ String? resolveAppRedirect({
     return AppRoutes.settings;
   }
 
+  if (!settingsProvider.hasChosenCurrency &&
+      matchedLocation != AppRoutes.chooseCurrency &&
+      matchedLocation != AppRoutes.settings) {
+    if (AppRoutes.isParticulierConfirmPath(matchedLocation)) {
+      return null;
+    }
+    return AppRoutes.chooseCurrency;
+  }
+
   final role = userProvider.user!.role?.toString().toUpperCase() ?? '';
 
   if (role == 'PRESTATAIRE') {
     if (userProvider.isPrestataireActif) {
-      final shell = _prestataireActifShellPath(userProvider);
-      if (!userProvider.hasAbonnementValide) {
-        if (matchedLocation == AppRoutes.prestataireAbonnement) return null;
-        if (matchedLocation == AppRoutes.settings) return null;
-        return AppRoutes.prestataireAbonnement;
-      }
-      if (_isPrestataireDeepRoute(matchedLocation)) return null;
-      if (matchedLocation == AppRoutes.settings) return null;
+      // Plus d'écran de choix d'abonnement : l'abo gratuit est attribué à l'activation.
       if (matchedLocation == AppRoutes.prestataireAbonnement) {
         return AppRoutes.prestataireHome;
       }
+      if (_isPrestataireDeepRoute(matchedLocation)) return null;
+      if (matchedLocation == AppRoutes.settings) return null;
+      final shell = _prestataireActifShellPath(userProvider);
       if (matchedLocation != shell) {
         return shell;
       }
@@ -105,6 +98,87 @@ String? resolveAppRedirect({
   return AppRoutes.welcome;
 }
 
+/// Premier lancement : onboarding, langue, devise, puis profil.
+String guestResumePath(SettingsProvider settings) {
+  if (settings.locale == null) return AppRoutes.welcome;
+  if (!settings.hasChosenCurrency) return AppRoutes.chooseCurrency;
+  if (settings.accountProfile == null) return AppRoutes.chooseProfile;
+  return _homeForSavedProfile(settings);
+}
+
+/// Après l'onboarding, la langue ou la devise.
+String pathAfterOnboarding(SettingsProvider settings) {
+  if (settings.locale == null) return AppRoutes.settings;
+  if (!settings.hasChosenCurrency) return AppRoutes.chooseCurrency;
+  if (settings.accountProfile == null) return AppRoutes.chooseProfile;
+  return _homeForSavedProfile(settings);
+}
+
+String _homeForSavedProfile(SettingsProvider settings) {
+  if (settings.accountProfile == kAccountProfilePrestataire) {
+    return AppRoutes.login;
+  }
+  return AppRoutes.particulierHome;
+}
+
+bool _isAuthEntry(String location) {
+  return location == AppRoutes.login ||
+      location == AppRoutes.loginParticulier ||
+      location == AppRoutes.signup ||
+      location == AppRoutes.forgotPassword;
+}
+
+String? _guestRedirect(SettingsProvider settings, String location) {
+  if (settings.locale == null) {
+    if (location == AppRoutes.welcome ||
+        location == AppRoutes.settings ||
+        _isAuthEntry(location)) {
+      return null;
+    }
+    return AppRoutes.welcome;
+  }
+
+  // La langue est déjà choisie : l'introduction ne revient pas.
+  if (location == AppRoutes.welcome) {
+    return pathAfterOnboarding(settings);
+  }
+
+  if (!settings.hasChosenCurrency) {
+    if (location == AppRoutes.chooseCurrency ||
+        location == AppRoutes.settings ||
+        _isAuthEntry(location)) {
+      return null;
+    }
+    return AppRoutes.chooseCurrency;
+  }
+
+  if (settings.accountProfile == null) {
+    if (location == AppRoutes.chooseProfile ||
+        location == AppRoutes.chooseCurrency ||
+        location == AppRoutes.settings ||
+        _isAuthEntry(location)) {
+      return null;
+    }
+    return AppRoutes.chooseProfile;
+  }
+
+  // Profil déjà choisi : ni langue, devise, ni choix de profil.
+  if (location == AppRoutes.chooseProfile ||
+      location == AppRoutes.chooseCurrency ||
+      location == AppRoutes.settings) {
+    return _homeForSavedProfile(settings);
+  }
+  if (settings.accountProfile == kAccountProfilePrestataire &&
+      AppRoutes.isParticulierPath(location)) {
+    return AppRoutes.login;
+  }
+  if (AppRoutes.isGuestAccessiblePath(location) &&
+      location != AppRoutes.loading) {
+    return null;
+  }
+  return _homeForSavedProfile(settings);
+}
+
 String homePathForUser({
   required UserProvider userProvider,
   required SettingsProvider settingsProvider,
@@ -114,6 +188,9 @@ String homePathForUser({
   }
   if (settingsProvider.locale == null) {
     return AppRoutes.settings;
+  }
+  if (!settingsProvider.hasChosenCurrency) {
+    return AppRoutes.chooseCurrency;
   }
   final role = userProvider.user!.role?.toString().toUpperCase() ?? '';
   if (role == 'PRESTATAIRE') {
@@ -131,7 +208,13 @@ bool isPrestatairePastDocumentValidation(UserProvider userProvider) {
 }
 
 bool _isPrestataireDeepRoute(String location) {
+  if (location == AppRoutes.prestataireActivation) return true;
+  if (location == AppRoutes.prestatairePersonalInfos) return true;
+  if (location == AppRoutes.prestataireDocuments) return true;
   if (location == AppRoutes.prestataireCompleteDocuments) return true;
+  if (location == AppRoutes.prestataireValidation) return true;
+  if (location == AppRoutes.prestataireDocumentsRefused) return true;
+  if (location == AppRoutes.prestataireOffres) return true;
   if (location == AppRoutes.prestataireWallet) return true;
   if (location == AppRoutes.prestataireConfirmPrestation) return true;
   if (location == AppRoutes.profil) return true;
@@ -142,10 +225,7 @@ bool _isPrestataireDeepRoute(String location) {
   return false;
 }
 
-String _prestataireActifShellPath(UserProvider userProvider) {
-  if (!userProvider.hasAbonnementValide) {
-    return AppRoutes.prestataireAbonnement;
-  }
+String _prestataireActifShellPath(UserProvider _) {
   return AppRoutes.prestataireHome;
 }
 
@@ -154,40 +234,41 @@ String _prestataireShellPath(UserProvider userProvider) {
     return _prestataireActifShellPath(userProvider);
   }
 
-  // actif=false → parcours onboarding documents (inchangé).
+  // Compte pas encore validé → écran d'activation (sans tab bar).
   final statutVerif =
       userProvider.user!.statutVerification?.toString().toUpperCase() ?? '';
-  if (statutVerif == 'NON_VERIFIE') {
-    if (!userProvider.hasAllRequiredPrestataireDocuments) {
-      return AppRoutes.prestataireDocuments;
-    }
-    return AppRoutes.prestataireValidation;
-  }
-  if (statutVerif == 'EN_ATTENTE') {
-    if (!userProvider.hasAllRequiredPrestataireDocuments) {
-      return AppRoutes.prestataireDocuments;
-    }
-    return AppRoutes.prestataireValidation;
-  }
   if (statutVerif == 'REFUSE' || userProvider.hasRefusedPrestataireDocument) {
     return AppRoutes.prestataireDocumentsRefused;
   }
-  if (!userProvider.hasAbonnementValide) {
-    return AppRoutes.prestataireAbonnement;
-  }
-  return AppRoutes.prestataireHome;
+  return AppRoutes.prestataireActivation;
 }
 
 bool _shouldReplacePrestataireLocation(String current, String target) {
   if (current == target) return false;
-  const onboarding = {
+  // Étapes ouvertes depuis l'écran d'activation : ne pas renvoyer vers le hub.
+  const activationSteps = {
+    AppRoutes.prestataireDocuments,
+    AppRoutes.prestataireCompleteDocuments,
+    AppRoutes.prestataireValidation,
+    AppRoutes.prestataireDocumentsRefused,
+    AppRoutes.prestataireOffres,
+    AppRoutes.prestatairePersonalInfos,
+    AppRoutes.editInfos,
+    AppRoutes.notifications,
+  };
+  if (target == AppRoutes.prestataireActivation &&
+      activationSteps.contains(current)) {
+    return false;
+  }
+  const shells = {
+    AppRoutes.prestataireActivation,
     AppRoutes.prestataireDocuments,
     AppRoutes.prestataireValidation,
     AppRoutes.prestataireDocumentsRefused,
     AppRoutes.prestataireAbonnement,
     AppRoutes.prestataireHome,
   };
-  if (!onboarding.contains(current)) return false;
+  if (!shells.contains(current)) return false;
   return current != target;
 }
 
@@ -198,13 +279,13 @@ String? _postBootstrapHome({
   final authenticated =
       userProvider.isAuthenticated && userProvider.user != null;
   if (!authenticated) {
-    if (settingsProvider.locale == null) {
-      return AppRoutes.welcome;
-    }
-    return AppRoutes.welcome;
+    return guestResumePath(settingsProvider);
   }
   if (settingsProvider.locale == null) {
     return AppRoutes.settings;
+  }
+  if (!settingsProvider.hasChosenCurrency) {
+    return AppRoutes.chooseCurrency;
   }
   return homePathForUser(
     userProvider: userProvider,

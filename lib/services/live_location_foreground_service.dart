@@ -56,12 +56,22 @@ class LiveLocationForegroundService {
     await startIfAuthenticated(user, token);
   }
 
+  /// Le plugin peut renvoyer null sur iOS : ne pas le laisser devenir un bool.
+  static Future<bool> _serviceIsRunning() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      return await FlutterForegroundTask.isRunningService;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Arrêt explicite (déconnexion ou plus aucune prestation à suivre).
   static Future<void> stop() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(LiveLocationSync.trackingPrefKey, false);
-      if (await FlutterForegroundTask.isRunningService) {
+      if (Platform.isAndroid && await _serviceIsRunning()) {
         await FlutterForegroundTask.stopService();
       }
     } catch (_) {}
@@ -98,7 +108,7 @@ class LiveLocationForegroundService {
     }
 
     try {
-      if (await FlutterForegroundTask.isRunningService) {
+      if (await _serviceIsRunning()) {
         await FlutterForegroundTask.restartService();
         return;
       }

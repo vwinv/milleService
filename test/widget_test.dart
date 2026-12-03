@@ -25,6 +25,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('welcome_start'.tr()), findsOneWidget);
+    expect(find.text('onboarding_1_l1'.tr()), findsOneWidget);
+    expect(find.text('onboarding_next'.tr()), findsWidgets);
   });
 }

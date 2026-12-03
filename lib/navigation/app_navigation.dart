@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:milleservices/models/prestataire.dart';
 import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/providers/auth_resume_provider.dart';
-import 'package:milleservices/providers/home_content_provider.dart';
 import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/router/app_redirect.dart';
@@ -19,6 +18,16 @@ abstract final class AppNavigation {
 
   static void goChooseProfile(BuildContext context) {
     context.go(AppRoutes.chooseProfile);
+  }
+
+  /// Langue, devise, puis profil s'il n'est pas encore enregistré, sinon l'accueil.
+  static void continueAfterOnboarding(BuildContext context) {
+    final settings = context.read<SettingsProvider>();
+    context.go(pathAfterOnboarding(settings));
+  }
+
+  static void goChooseCurrency(BuildContext context) {
+    context.go(AppRoutes.chooseCurrency);
   }
 
   static void goSettings(BuildContext context) {
@@ -48,10 +57,22 @@ abstract final class AppNavigation {
 
   static void goSignUp(BuildContext context) => context.go(AppRoutes.signup);
 
-  /// Déconnexion + réinitialisation du parcours invité mémorisé.
+  /// Déconnexion. Le parcours du premier lancement (introduction, langue, profil) reste en mémoire.
   static Future<void> signOut(BuildContext context) async {
     await context.read<UserProvider>().logout();
-    await context.read<SettingsProvider>().clearGuestOnboardingDone();
+  }
+
+  /// Accueil après déconnexion, ou suite du premier lancement s'il n'est pas terminé.
+  static void goAccueil(BuildContext context) {
+    final settings = context.read<SettingsProvider>();
+    final user = context.read<UserProvider>();
+    if (user.isAuthenticated && user.user != null) {
+      context.go(
+        homePathForUser(userProvider: user, settingsProvider: settings),
+      );
+      return;
+    }
+    context.go(guestResumePath(settings));
   }
 
   /// Mémorise le parcours particulier une fois connecté.
@@ -67,6 +88,9 @@ abstract final class AppNavigation {
   static void goParticulierSignUp(BuildContext context) =>
       context.go('${AppRoutes.signup}?role=particulier');
 
+  static void goPrestataireActivation(BuildContext context) =>
+      context.go(AppRoutes.prestataireActivation);
+
   static void goHome(BuildContext context) {
     final user = context.read<UserProvider>();
     final settings = context.read<SettingsProvider>();
@@ -74,22 +98,31 @@ abstract final class AppNavigation {
   }
 
   /// Après auth : reprend un parcours en attente ou va à l'accueil habituel.
-  static void continueAfterAuth(BuildContext context) {
-    final resumed = context.read<AuthResumeProvider>().navigateAfterAuth(context);
-    if (resumed) return;
-
+  static Future<void> continueAfterAuth(BuildContext context) async {
     final user = context.read<UserProvider>();
     final settings = context.read<SettingsProvider>();
+    final role = user.user?.role?.toString().toUpperCase() ?? '';
+    if (role == 'PRESTATAIRE' || role == 'PARTICULIER') {
+      await settings.setAccountProfile(
+        role == 'PRESTATAIRE'
+            ? kAccountProfilePrestataire
+            : kAccountProfileParticulier,
+        replace: true,
+      );
+    }
+    if (!context.mounted) return;
+
+    final resumed = await context
+        .read<AuthResumeProvider>()
+        .navigateAfterAuth(context);
+    if (!context.mounted || resumed) return;
+
     if (settings.locale == null) {
       goSettings(context);
       return;
     }
-    if (user.isPrestataireActif) {
-      context.go(
-        user.hasAbonnementValide
-            ? AppRoutes.prestataireHome
-            : AppRoutes.prestataireAbonnement,
-      );
+    if (role == 'PRESTATAIRE') {
+      goHome(context);
       return;
     }
     goHome(context);
@@ -104,9 +137,6 @@ abstract final class AppNavigation {
 
   /// Accueil particulier (carte + favoris).
   static void goParticulierHome(BuildContext context) {
-    try {
-      context.read<HomeContentProvider>().goToFavoris();
-    } catch (_) {}
     context.go(AppRoutes.particulierHome);
   }
 
@@ -150,6 +180,16 @@ abstract final class AppNavigation {
   ) {
     return context.push<T>(
       AppRoutes.particulierPrestation(prestation.id),
+      extra: prestation,
+    );
+  }
+
+  static Future<T?> pushParticulierPaiement<T>(
+    BuildContext context,
+    Prestation prestation,
+  ) {
+    return context.push<T>(
+      AppRoutes.particulierPaiement(prestation.id),
       extra: prestation,
     );
   }
@@ -206,6 +246,9 @@ abstract final class AppNavigation {
 
   static Future<T?> pushEditInfos<T>(BuildContext context) =>
       context.push<T>(AppRoutes.editInfos);
+
+  static Future<T?> pushPrestataireOffres<T>(BuildContext context) =>
+      context.push<T>(AppRoutes.prestataireOffres);
 
   static Future<T?> pushCompleteDocuments<T>(BuildContext context) =>
       context.push<T>(AppRoutes.prestataireCompleteDocuments);

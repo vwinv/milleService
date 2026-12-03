@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +11,10 @@ import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/router/app_router.dart';
 import 'package:milleservices/services/app_bootstrap.dart';
+import 'package:milleservices/services/app_currency.dart';
+import 'package:milleservices/services/app_version_check.dart';
 import 'package:milleservices/services/fcm_debug_log.dart';
+import 'package:milleservices/controllers/notificationController.dart';
 import 'package:milleservices/services/notificationService.dart';
 import 'package:milleservices/widgets/keyboard_dismiss.dart';
 import 'package:provider/provider.dart';
@@ -20,10 +27,68 @@ class AppRoot extends StatefulWidget {
   State<AppRoot> createState() => _AppRootState();
 }
 
-class _AppRootState extends State<AppRoot> {
+class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
   GoRouter? _router;
   bool _fcmInitialized = false;
+  bool _versionChecked = false;
+  DateTime? _lastActivityPing;
   final AppBootstrapNotifier _appBootstrap = AppBootstrapNotifier();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appBootstrap.addListener(_onBootstrapChanged);
+  }
+
+  @override
+  void dispose() {
+    _appBootstrap.removeListener(_onBootstrapChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _onBootstrapChanged() {
+    if (_appBootstrap.minSplashElapsed) {
+      _maybeCheckAppVersion();
+      unawaited(AppCurrency.refreshRatesFromApi());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _pingRetentionActivity();
+      // Recheck force update au retour au premier plan.
+      _maybeCheckAppVersion(forceRecheck: true);
+      unawaited(AppCurrency.refreshRatesFromApi());
+    }
+  }
+
+  Future<void> _maybeCheckAppVersion({bool forceRecheck = false}) async {
+    if (!mounted) return;
+    if (!forceRecheck && _versionChecked) return;
+    // Attendre la fin du splash pour avoir un navigator stable.
+    if (!_appBootstrap.minSplashElapsed) return;
+    _versionChecked = true;
+    await AppVersionCheckService.checkAndPrompt(context);
+  }
+
+  Future<void> _pingRetentionActivity() async {
+    if (!mounted) return;
+    final userProvider = context.read<UserProvider>();
+    final token = userProvider.token;
+    if (!userProvider.isAuthenticated || token == null || token.isEmpty) {
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastActivityPing != null &&
+        now.difference(_lastActivityPing!) < const Duration(minutes: 15)) {
+      return;
+    }
+    _lastActivityPing = now;
+    await NotificationController.instance.touchActivity(token);
+  }
 
   @override
   void didChangeDependencies() {
@@ -62,10 +127,12 @@ class _AppRootState extends State<AppRoot> {
           'AppRoot → initializeWithContext (utilisateur connecté)',
         );
         NotificationService().initializeWithContext(context);
+        _pingRetentionActivity();
       });
     }
     if (!userProvider.isAuthenticated && _fcmInitialized) {
       _fcmInitialized = false;
+      _lastActivityPing = null;
     }
 
     return MaterialApp.router(
@@ -82,9 +149,14 @@ class _AppRootState extends State<AppRoot> {
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: settingsProvider.locale ?? context.locale,
-      builder: (context, child) => KeyboardDismissOnTap(
-        child: WithForegroundTask(child: child ?? const SizedBox.shrink()),
-      ),
+      builder: (context, child) {
+        final content = child ?? const SizedBox.shrink();
+        return KeyboardDismissOnTap(
+          child: !kIsWeb && Platform.isAndroid
+              ? WithForegroundTask(child: content)
+              : content,
+        );
+      },
     );
   }
 }

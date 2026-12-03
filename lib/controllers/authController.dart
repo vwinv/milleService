@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:milleservices/models/response.dart';
 import 'package:milleservices/models/user.dart';
@@ -12,6 +13,9 @@ class Authcontroller {
   Authcontroller._instantiate();
   Authcontroller();
   static final Authcontroller instance = Authcontroller._instantiate();
+
+  /// Aligné sur la limite Multer backend (`documents` upload = 10 Mo).
+  static const int maxUploadBytes = 10 * 1024 * 1024;
 
   /// Délais relevés : inscription prestataire = uploads Cloudinary + POST register + géocodage serveur (souvent > 10 s sur mobile / Render).
   final dio = Dio(
@@ -290,6 +294,20 @@ class Authcontroller {
     return null;
   }
 
+  String _fileTooLargeMessage(String name) => 'upload_file_too_large'.tr(
+        namedArgs: {'name': name.trim().isEmpty ? '—' : name.trim()},
+      );
+
+  bool _isFileTooLargeError(DioException e) {
+    final status = e.response?.statusCode;
+    if (status == 413) return true;
+    final raw = '${_dioErrorMessage(e) ?? ''} ${e.message ?? ''}'.toLowerCase();
+    return raw.contains('too large') ||
+        raw.contains('file too large') ||
+        raw.contains('limit_file_size') ||
+        raw.contains('payload too large');
+  }
+
   /// Upload un fichier vers le backend (Cloudinary).
   /// [error] contient le message serveur (ex. type MIME refusé) si [url] est null.
   Future<({String? url, String? error})> uploadDocument({
@@ -307,6 +325,9 @@ class Authcontroller {
         url: null,
         error: 'Fichier vide ou illisible. Réessayez avec un autre fichier.',
       );
+    }
+    if (payload.length > maxUploadBytes) {
+      return (url: null, error: _fileTooLargeMessage(name));
     }
     try {
       final multipartFile = MultipartFile.fromBytes(
@@ -328,6 +349,9 @@ class Authcontroller {
       }
       return (url: null, error: 'Réponse serveur sans URL.');
     } on DioException catch (e) {
+      if (_isFileTooLargeError(e)) {
+        return (url: null, error: _fileTooLargeMessage(name));
+      }
       final msg = _dioErrorMessage(e);
       print('uploadDocument error: $msg');
       return (
@@ -335,6 +359,10 @@ class Authcontroller {
         error: msg ?? 'Erreur réseau lors de l\'upload.',
       );
     } catch (e) {
+      final raw = e.toString().toLowerCase();
+      if (raw.contains('too large') || raw.contains('limit_file_size')) {
+        return (url: null, error: _fileTooLargeMessage(name));
+      }
       return (url: null, error: e.toString());
     }
   }
@@ -344,6 +372,7 @@ class Authcontroller {
     String password, {
     List<Map<String, String>>? documents,
     List<String>? serviceIds,
+    String? codeParrain,
   }) async {
     try {
       // Vérifier la connexion internet
@@ -383,6 +412,10 @@ class Authcontroller {
         if (serviceIds != null && serviceIds.isNotEmpty) {
           body["serviceIds"] = serviceIds;
         }
+      }
+      final referral = codeParrain?.trim() ?? '';
+      if (referral.isNotEmpty) {
+        body["codeParrain"] = referral;
       }
 
       final response = await dio.post(
@@ -431,6 +464,58 @@ class Authcontroller {
         "message": "Erreur inconnue",
       });
       return finalResponse;
+    }
+  }
+
+  /// Le backend enveloppe les réponses : `{ success, data }`.
+  dynamic _pointsPayload(dynamic raw) {
+    if (raw is Map && raw['data'] != null) return raw['data'];
+    return raw;
+  }
+
+  Future<ResponseData> getFilleuls(String token) async {
+    try {
+      final response = await dio.get(
+        '/points/filleuls',
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
+      );
+      return ResponseData.fromJson({
+        'success': true,
+        'data': _pointsPayload(response.data),
+        'status': response.statusCode,
+      });
+    } on DioException catch (e) {
+      return ResponseData.fromJson({
+        'success': false,
+        'data': null,
+        'status': e.response?.statusCode ?? 500,
+        'message': _dioErrorMessage(e) ?? 'Filleuls indisponibles',
+      });
+    }
+  }
+
+  Future<ResponseData> getLoyalty(String token) async {
+    try {
+      final response = await dio.get(
+        '/points/me',
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
+      );
+      return ResponseData.fromJson({
+        'success': true,
+        'data': _pointsPayload(response.data),
+        'status': response.statusCode,
+      });
+    } on DioException catch (e) {
+      return ResponseData.fromJson({
+        'success': false,
+        'data': null,
+        'status': e.response?.statusCode ?? 500,
+        'message': _dioErrorMessage(e) ?? 'Points indisponibles',
+      });
     }
   }
 

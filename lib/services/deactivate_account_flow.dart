@@ -80,6 +80,8 @@ class DeleteAccountButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Dépend de EasyLocalization même si le parent instancie `const …`.
+    final _ = context.locale;
     return TextButton(
       onPressed: () => confirmAndDeactivateAccount(context),
       child: Text(

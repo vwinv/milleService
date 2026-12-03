@@ -6,6 +6,7 @@ import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/providers/prestationsProvider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
+import 'package:milleservices/services/app_currency.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +14,7 @@ import 'package:provider/provider.dart';
 /// Page d'historique des prestations.
 /// Elle reçoit une liste de prestations et les affiche
 /// sous forme de cartes. Carte différente selon le rôle :
-/// - PARTICULIER : prestataire, service, date, tarif horaire.
+/// - PARTICULIER : prestataire, service, date, total des prestations.
 /// - PRESTATAIRE : nom client, type de prestation, budget, adresse, icône détail.
 class Historique extends StatefulWidget {
   final List<Prestation> prestations;
@@ -140,9 +141,8 @@ class _HistoriqueState extends State<Historique> {
     final prestataireNom = p.prestataire?.nom ?? '—';
     final serviceLibelle = p.service?.libelle ?? '';
     final date = _formatDate(p.createdAt ?? p.acceptedAt ?? p.completedAt);
-    final montant = p.service?.tarifHoraire != null
-        ? '${p.service!.tarifHoraire!.toStringAsFixed(0)} FCFA/h'
-        : '— FCFA/h';
+    final total = p.montantPrestations;
+    final montant = total != null ? AppCurrency.formatFromXof(total) : '—';
 
     return GestureDetector(
       onTap: () {
@@ -341,7 +341,13 @@ class _HistoriqueState extends State<Historique> {
                     ),
                     SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
                     Text(
-                      'hist_budget'.tr(namedArgs: {'amount': p.budget?.toStringAsFixed(0) ?? '—'}),
+                      'hist_budget'.tr(
+                        namedArgs: {
+                          'amount': p.budget != null
+                              ? AppCurrency.formatFromXof(p.budget!)
+                              : '—',
+                        },
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

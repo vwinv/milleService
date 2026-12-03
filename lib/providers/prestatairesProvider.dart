@@ -17,6 +17,9 @@ class PrestatairesProvider extends ChangeNotifier {
   List<Prestataire> _favoris = [];
   List<Prestataire> get favoris => _favoris;
 
+  List<Prestataire> _recentProviders = [];
+  List<Prestataire> get recentProviders => _recentProviders;
+
   /// True quand la liste affichée vient du palier « plus proches » (pas des favoris semaine / note).
   bool _favorisListeProximite = false;
   bool get favorisListeProximite => _favorisListeProximite;
@@ -30,6 +33,9 @@ class PrestatairesProvider extends ChangeNotifier {
   // Services (catégories) disponibles
   List<ServiceCategory> _services = [];
   List<ServiceCategory> get services => _services;
+
+  List<ServiceCategory> _popularServices = [];
+  List<ServiceCategory> get popularServices => _popularServices;
 
   bool _servicesLoading = false;
   bool get servicesLoading => _servicesLoading;
@@ -54,10 +60,26 @@ class PrestatairesProvider extends ChangeNotifier {
   /// Adresse saisie sur « Demander un service » pour la dernière recherche.
   String? _lastSearchAddress;
   String? get lastSearchAddress => _lastSearchAddress;
+  double? _lastSearchLat;
+  double? _lastSearchLng;
+  double? get lastSearchLat => _lastSearchLat;
+  double? get lastSearchLng => _lastSearchLng;
+  String? _lastSearchServiceId;
+  String? get lastSearchServiceId => _lastSearchServiceId;
+  Set<String> _selectedCatalogueIds = {};
+  Set<String> get selectedCatalogueIds => _selectedCatalogueIds;
 
   void clearLastSearchAddress() {
-    if (_lastSearchAddress == null) return;
+    if (_lastSearchAddress == null &&
+        _lastSearchLat == null &&
+        _lastSearchLng == null) {
+      return;
+    }
     _lastSearchAddress = null;
+    _lastSearchLat = null;
+    _lastSearchLng = null;
+    _lastSearchServiceId = null;
+    _selectedCatalogueIds = {};
     notifyListeners();
   }
 
@@ -91,8 +113,8 @@ class PrestatairesProvider extends ChangeNotifier {
           ? raw
           : (raw is Map && raw['data'] is List) ? raw['data'] as List : <dynamic>[];
       _prestataireAvis = list
-          .whereType<Map<String, dynamic>>()
-          .map((e) => AvisClient.fromJson(e))
+          .whereType<Map>()
+          .map((e) => AvisClient.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     }
     _avisLoading = false;
@@ -212,6 +234,8 @@ class PrestatairesProvider extends ChangeNotifier {
     await _loadServices();
   }
 
+  Future<void> refreshServices() => _loadServices();
+
   Future<void> _loadServices() async {
     _servicesLoading = true;
     notifyListeners();
@@ -225,6 +249,15 @@ class PrestatairesProvider extends ChangeNotifier {
           .toList();
     }
     _servicesLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> loadPopularServices() async {
+    final result = await _controller.getPopularServices();
+    if (result.success != true || result.data is! List) return;
+    _popularServices = (result.data as List)
+        .map((e) => ServiceCategory.fromJson(e as Map<String, dynamic>))
+        .toList();
     notifyListeners();
   }
 
@@ -344,6 +377,21 @@ class PrestatairesProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> loadRecentProviders() async {
+    final result = await _controller.getRecentProviders();
+    if (result.success != true || result.data is! Map) return;
+    final raw = Map<String, dynamic>.from(result.data as Map);
+    final nested = raw['data'];
+    if (nested is Map) raw.addAll(Map<String, dynamic>.from(nested));
+    final arr = raw['prestataires'] ?? raw['items'];
+    if (arr is! List) return;
+    _recentProviders = arr
+        .whereType<Map>()
+        .map((item) => Prestataire.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
+    notifyListeners();
+  }
+
   /// Lance la recherche de prestataires (service, tarif, date si planifier).
   /// [searchLat] / [searchLng] : position issue du champ adresse saisi par l'utilisateur.
   Future<void> loadSearch({
@@ -355,6 +403,7 @@ class PrestatairesProvider extends ChangeNotifier {
     double? searchLat,
     double? searchLng,
     String? searchAddress,
+    List<String> cataloguePrestationIds = const [],
   }) async {
     _searchLoading = true;
     _searchError = null;
@@ -412,6 +461,14 @@ class PrestatairesProvider extends ChangeNotifier {
         return;
       }
     }
+
+    _lastSearchLat = apiLat;
+    _lastSearchLng = apiLng;
+    _lastSearchServiceId = serviceId;
+    _selectedCatalogueIds = cataloguePrestationIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
 
     var result = await _controller.searchPrestataires(
       serviceId: serviceId,
@@ -478,6 +535,7 @@ class PrestatairesProvider extends ChangeNotifier {
       noteMoyenne: p.noteMoyenne,
       noteSur: p.noteSur,
       nbAvis: p.nbAvis,
+      nbMissions: p.nbMissions,
       distanceMetres: meters.round(),
       latitude: p.latitude,
       longitude: p.longitude,

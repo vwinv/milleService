@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:milleservices/router/app_routes.dart';
 import 'package:milleservices/router/route_extras.dart';
+import 'package:milleservices/services/send_client_demande.dart';
 
 /// Mémorise où envoyer l'utilisateur après connexion / inscription (parcours interrompu).
 class AuthResumeProvider extends ChangeNotifier {
@@ -20,16 +19,13 @@ class AuthResumeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Reprend le parcours en attente ou retourne false si aucun.
-  bool navigateAfterAuth(BuildContext context) {
+  /// Envoie la demande en attente puis ouvre le suivi.
+  Future<bool> navigateAfterAuth(BuildContext context) async {
     final extra = _confirmPrestation;
     if (extra == null) return false;
     _confirmPrestation = null;
     notifyListeners();
-    context.go(
-      AppRoutes.particulierConfirm(extra.prestataire.id),
-      extra: extra,
-    );
+    await sendClientDemande(context, extra);
     return true;
   }
 }

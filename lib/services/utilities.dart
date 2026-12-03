@@ -11,12 +11,14 @@ import 'package:milleservices/services/sizeConfig.dart';
 // Change la ligne active selon ton environnement :
 //
 //const String kBackendBaseUrl = 'http://0.0.0.0:3001'; // iOS sim / macOS
-//const String kBackendBaseUrl = 'http://10.0.2.2:3001'; // Android émulateur
 const String kBackendBaseUrl =
-    'https://milleservice-backend-aacp.onrender.com'; // Render
+    'http://192.168.1.6:3001'; // iPhone sur le Wi-Fi du Mac
+//const String kBackendBaseUrl = 'http://10.0.2.2:3001'; // Android émulateur
+/* const String kBackendBaseUrl =
+    'https://milleservice-backend-aacp.onrender.com'; */ // Render
 //
 // Sans toucher le code (ex. téléphone physique → IP du Mac) :
-//   flutter run --dart-define=API_BASE_URL=http://192.168.1.10:3001
+//   flutter run --dart-define=API_BASE_URL=http://192.168.1.6:3001
 //
 /// URL du backend Nest — utilisée partout (API, géocodage, sync GPS, etc.).
 String resolveBackendBaseUrl() {
@@ -31,15 +33,26 @@ class Utilities {
   /// - false => position/adresse enregistree (profil/backend)
   static bool useRealtimeLocation = true;
 
-  // Facturation prestation (FCFA)
-  static const double serviceFeeFcfa = 500;
-  static const double travelFeeFcfa = 2000;
-
-  /// Taux sur le montant « travail » seul ; la plateforme prend aussi les frais de service en intégral (voir [computePrestationBilling]).
+  /// Taux prélevé sur la somme des prestations.
   static const double systemCommissionRate = 0.35;
 
   String get baseUrl => resolveBackendBaseUrl();
   String imagePath = "assets/images/";
+
+  /// Logo complet « 1000 Services » sur fond clair.
+  String get brandLogo => '${imagePath}logo/mille-services-logo-bleu.png';
+
+  /// Logo complet sur fond marine (splash / dark).
+  String get brandLogoOnDark =>
+      '${imagePath}logo/mille-services-logo-blanc-pour-fond-bleu.png';
+
+  /// Symbole 1000 seul, pour les barres étroites.
+  String get brandMark =>
+      '${imagePath}logo/mille-services-symbole-1000-bleu.png';
+
+  /// Logo tout blanc (icône sur pastille marine, etc.).
+  String get brandLogoAllWhite =>
+      '${imagePath}logo/mille-services-logo-tout-blanc.png';
   Color colorBlueDark = Color(0xFF020B51);
   Color colorBlueLight = Color(0xFFB4DBFF).withOpacity(0.5);
   Color colorYellow = Color(0xFFFDBE00);
@@ -48,7 +61,12 @@ class Utilities {
   Color colorGreyLight = Color(0xFFFAFAFA);
   Color colorBlue = Color(0xFF003FA4);
   Color colorBlueLightDark = Color(0xFFACD8F5);
+
+  /// Numéro du Centre d'aide : téléphone et WhatsApp.
   String telephoneEquipe = "+221783459027";
+
+  /// E-mail du Centre d'aide. Vide = la ligne n'est pas affichée.
+  String emailEquipe = "";
 
   /// Configuration pour Microsoft Translator (traduction dynamique).
   ///
@@ -64,22 +82,35 @@ class Utilities {
   String? translatorRegion; // ex: "francecentral"
 
   void showMesage(context, String type, String message) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final BuildContext ctx = context as BuildContext;
+    final text = message.trim();
+    if (text.isEmpty) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(ctx);
     if (messenger == null) {
       // Contexte trop haut dans l'arbre; ignorer silencieusement
-      print(
-        'Utilities: Aucun ScaffoldMessenger trouvé, message ignoré: ' + message,
-      );
+      print('Utilities: Aucun ScaffoldMessenger trouvé, message ignoré: $text');
       return;
     }
-    messenger.clearSnackBars(); // Nettoyer les anciens
+
+    // Sur welcome → signup, SizeConfig n'est souvent pas initialisé → fontSize 0.
+    if (SizeConfig.blockSizeHorizontal <= 0) {
+      SizeConfig().init(ctx);
+    }
+    final widthUnit = SizeConfig.blockSizeHorizontal > 0
+        ? SizeConfig.blockSizeHorizontal
+        : MediaQuery.sizeOf(ctx).width / 100;
+    final fontSize = (widthUnit * 3.5).clamp(13.0, 18.0);
+    final radius = (widthUnit * 2).clamp(6.0, 14.0);
+
+    messenger.clearSnackBars();
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          message,
+          text,
           style: TextStyle(
             color: Colors.white,
-            fontSize: SizeConfig.blockSizeHorizontal * 3.5,
+            fontSize: fontSize,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -95,9 +126,7 @@ class Utilities {
         behavior: SnackBarBehavior.fixed,
         duration: Duration(seconds: 4),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-            SizeConfig.blockSizeHorizontal * 2,
-          ),
+          borderRadius: BorderRadius.circular(radius),
         ),
       ),
     );
@@ -252,22 +281,17 @@ class PrestationBillingBreakdown {
   });
 }
 
-/// Montant à payer = (tarif horaire × durée en heures) + frais de service + frais de déplacement.
+/// Montant à payer = somme des prestations choisies.
 PrestationBillingBreakdown computePrestationBilling({
-  required double tarifHoraireFcfa,
-  required double executionHours,
+  required double baseWorkFcfa,
 }) {
-  final safeTarif = tarifHoraireFcfa < 0 ? 0.0 : tarifHoraireFcfa;
-  final safeHours = executionHours < 0 ? 0.0 : executionHours;
-  final base = safeTarif * safeHours;
-  final commission =
-      base * Utilities.systemCommissionRate + Utilities.serviceFeeFcfa;
-  final total = base + Utilities.serviceFeeFcfa + Utilities.travelFeeFcfa;
+  final base = baseWorkFcfa < 0 ? 0.0 : baseWorkFcfa;
+  final commission = base * Utilities.systemCommissionRate;
   return PrestationBillingBreakdown(
     baseAmountFcfa: base,
-    serviceFeeFcfa: Utilities.serviceFeeFcfa,
-    travelFeeFcfa: Utilities.travelFeeFcfa,
-    totalToPayFcfa: total,
+    serviceFeeFcfa: 0,
+    travelFeeFcfa: 0,
+    totalToPayFcfa: base,
     systemCommissionFcfa: commission,
   );
 }

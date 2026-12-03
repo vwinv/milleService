@@ -9,16 +9,13 @@ import 'package:milleservices/controllers/authController.dart';
 import 'package:milleservices/controllers/prestatairesController.dart';
 import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/providers/userProvider.dart';
-import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/router/app_redirect.dart';
 import 'package:milleservices/router/app_routes.dart';
 import 'package:milleservices/models/prestataire_document.dart';
 import 'package:milleservices/services/prestataire_required_documents.dart';
 import 'package:milleservices/services/document_picker_helper.dart';
 import 'package:milleservices/services/pick_file_name.dart';
-import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
-import 'package:milleservices/widgets/keyboard_dismiss.dart';
 import 'package:provider/provider.dart';
 
 class PrestataireUploadDocuments extends StatefulWidget {
@@ -29,8 +26,8 @@ class PrestataireUploadDocuments extends StatefulWidget {
       _PrestataireUploadDocumentsState();
 }
 
-class _PrestataireUploadDocumentsState
-    extends State<PrestataireUploadDocuments> with WidgetsBindingObserver {
+class _PrestataireUploadDocumentsState extends State<PrestataireUploadDocuments>
+    with WidgetsBindingObserver {
   static const _pollInterval = Duration(seconds: 10);
 
   final Map<String, PlatformFile?> _pickedFiles = {};
@@ -38,15 +35,22 @@ class _PrestataireUploadDocumentsState
   bool _isSubmitting = false;
   bool _checkingExisting = true;
   bool _statusRequestInFlight = false;
+  bool _pickingFile = false;
   Timer? _pollTimer;
 
+  /// Affiché : CNI + optionnels (certificat, diplôme).
   List<Map<String, String>> get _allDocs => prestataireAllDocsCatalog;
 
-  bool get _hasAllDocsLocally =>
-      _allDocs.every((doc) => _hasFileFor(doc['typeCode']!));
+  bool get _hasRequiredLocally =>
+      kPrestataireValidationDocTypeCodes.every(_hasFileFor);
 
-  int get _docsDoneCount =>
-      _allDocs.where((doc) => _hasFileFor(doc['typeCode']!)).length;
+  int get _requiredDoneCount =>
+      kPrestataireValidationDocTypeCodes.where(_hasFileFor).length;
+
+  int get _requiredTotal => kPrestataireValidationDocTypeCodes.length;
+
+  double get _progressPercent =>
+      _requiredTotal == 0 ? 0 : _requiredDoneCount / _requiredTotal;
 
   @override
   void initState() {
@@ -69,13 +73,13 @@ class _PrestataireUploadDocumentsState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && !_pickingFile && !_isSubmitting) {
       _checkVerificationStatus();
     }
   }
 
   Future<void> _checkVerificationStatus({bool initialLoad = false}) async {
-    if (_statusRequestInFlight) return;
+    if (_statusRequestInFlight || _pickingFile || _isSubmitting) return;
     _statusRequestInFlight = true;
 
     final userProvider = context.read<UserProvider>();
@@ -119,11 +123,8 @@ class _PrestataireUploadDocumentsState
         );
         return;
       }
-      if (userProvider.hasAllRequiredPrestataireDocuments ||
-          _hasAllDocsLocally) {
-        context.go(AppRoutes.prestataireValidation);
-        return;
-      }
+      // Ne pas quitter automatiquement si CNI complète : l'utilisateur
+      // doit pouvoir enchaîner plusieurs sélections puis appuyer sur Enregistrer.
     }
 
     final existing = <String, PrestataireDocument>{};
@@ -167,10 +168,19 @@ class _PrestataireUploadDocumentsState
       ..addAll(existing);
   }
 
-  List<String> _missingDocLabels() => _allDocs
-      .where((doc) => !_hasFileFor(doc['typeCode']!))
-      .map((doc) => doc['label']!)
+  List<String> _missingDocLabels() => kPrestataireValidationDocTypeCodes
+      .where((code) => !_hasFileFor(code))
+      .map((code) => kPrestataireDocLabels[code] ?? code)
       .toList();
+
+  void _leaveToActivation() {
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+      return;
+    }
+    context.go(AppRoutes.prestataireActivation);
+  }
 
   void _mergeUploadedDocumentsLocally(List<Map<String, String>> uploaded) {
     for (final doc in uploaded) {
@@ -182,7 +192,8 @@ class _PrestataireUploadDocumentsState
       _existingByType[typeCode] = PrestataireDocument(
         id: previous?.id ?? '',
         typeCode: typeCode,
-        typeLibelle: previous?.typeLibelle ??
+        typeLibelle:
+            previous?.typeLibelle ??
             kPrestataireDocLabels[typeCode] ??
             typeCode,
         obligatoire: isPrestataireValidationRequiredDocType(typeCode),
@@ -197,316 +208,228 @@ class _PrestataireUploadDocumentsState
 
   @override
   Widget build(BuildContext context) {
+    const navy = Color(0xFF020B51);
+    const bg = Color(0xFFF5F6FB);
+    const muted = Color(0xFF8B8EA3);
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+
     if (_checkingExisting) {
       return const Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: bg,
         body: Center(child: CircularProgressIndicator()),
       );
     }
 
-    SizeConfig().init(context);
-    final utilities = Utilities();
+    final percent = (_progressPercent * 100).round();
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Colors.white,
-        centerTitle: true,
-        title: Text(
-          'Uploader vos documents',
-          style: const TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, color: Colors.red),
-            tooltip: 'Déconnexion',
-            onPressed: () async {
-              await AppNavigation.signOut(context);
-              if (!context.mounted) return;
-              AppNavigation.goWelcome(context);
-            },
-          ),
-        ],
-      ),
+      backgroundColor: bg,
       body: SafeArea(
-        child: KeyboardDismissScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: SizeConfig.blockSizeHorizontal * 6,
-            vertical: SizeConfig.blockSizeVertical * 3,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'presta_onboarding_docs_intro'.tr(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: SizeConfig.fontSize(
-                    SizeConfig.blockSizeHorizontal * 3.5,
-                  ),
-                  color: utilities.colorGreyDark,
-                ),
-              ),
-              SizedBox(height: SizeConfig.blockSizeVertical * 1.5),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: SizeConfig.blockSizeHorizontal * 4,
-                  vertical: SizeConfig.blockSizeVertical * 1.4,
-                ),
-                decoration: BoxDecoration(
-                  color: _hasAllDocsLocally
-                      ? Colors.green.shade50
-                      : utilities.colorBlueLight,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _hasAllDocsLocally
-                        ? Colors.green.shade200
-                        : utilities.colorGreyLightDark,
-                  ),
-                ),
-                child: Text(
-                  _hasAllDocsLocally
-                      ? 'presta_upload_ready_validation'.tr()
-                      : 'presta_upload_progress'.tr(
-                          namedArgs: {
-                            'done': _docsDoneCount.toString(),
-                            'total': _allDocs.length.toString(),
-                          },
-                        ),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: SizeConfig.fontSize(
-                      SizeConfig.blockSizeHorizontal * 3.1,
-                    ),
-                    color: _hasAllDocsLocally
-                        ? Colors.green.shade800
-                        : utilities.colorBlueDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              SizedBox(height: SizeConfig.blockSizeVertical * 3),
-              for (final doc in _allDocs) ...[
-                _buildUploadSection(
-                  typeCode: doc['typeCode']!,
-                  title: _titleForDoc(doc),
-                  fileName: _displayFileName(doc['typeCode']!),
-                  hasFile: _hasFileFor(doc['typeCode']!),
-                  isPending: _isPendingUpload(doc['typeCode']!),
-                  isSaved: _existingByType.containsKey(doc['typeCode']!) &&
-                      !_isPendingUpload(doc['typeCode']!),
-                  onTap: () => _pickFileFor(doc['typeCode']!),
-                ),
-                SizedBox(height: SizeConfig.blockSizeVertical * 2.4),
-              ],
-              SizedBox(height: SizeConfig.blockSizeVertical * 1.5),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: utilities.colorBlueDark,
-                    padding: EdgeInsets.symmetric(
-                      vertical: SizeConfig.blockSizeVertical * 1.8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        SizeConfig.blockSizeHorizontal * 6,
-                      ),
-                    ),
-                  ),
-                  onPressed: _isSubmitting ? null : _onSubmit,
-                  child: _isSubmitting
-                      ? SizedBox(
-                          height: SizeConfig.blockSizeHorizontal * 4.5,
-                          width: SizeConfig.blockSizeHorizontal * 4.5,
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(
-                          'Envoyer',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: SizeConfig.fontSize(
-                              SizeConfig.blockSizeHorizontal * 3.8,
-                            ),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _titleForDoc(Map<String, String> doc) {
-    final label = doc['label']!;
-    if (isPrestataireValidationRequiredDocType(doc['typeCode']!)) {
-      return label;
-    }
-    return '$label (${'presta_doc_optional'.tr()})';
-  }
-
-  Widget _buildUploadSection({
-    required String typeCode,
-    required String title,
-    required String? fileName,
-    required bool hasFile,
-    required bool isPending,
-    required bool isSaved,
-    required VoidCallback onTap,
-  }) {
-    final utilities = Utilities();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.w600,
-            fontSize: SizeConfig.fontSize(SizeConfig.blockSizeHorizontal * 3.4),
-          ),
-        ),
-        if (isPending) ...[
-          SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
-          Text(
-            'presta_upload_pending_hint'.tr(),
-            style: TextStyle(
-              color: Colors.orange.shade800,
-              fontSize: SizeConfig.fontSize(
-                SizeConfig.blockSizeHorizontal * 2.8,
-              ),
-            ),
-          ),
-        ] else if (isSaved) ...[
-          SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
-          Text(
-            'presta_upload_saved_hint'.tr(),
-            style: TextStyle(
-              color: Colors.green.shade700,
-              fontSize: SizeConfig.fontSize(
-                SizeConfig.blockSizeHorizontal * 2.8,
-              ),
-            ),
-          ),
-        ],
-        SizedBox(height: SizeConfig.blockSizeVertical * 1.1),
-        InkWell(
-          onTap: onTap,
-          child: CustomPaint(
-            painter: _DashedBorderPainter(
-              color: utilities.colorGreyDark,
-              strokeWidth: 1.5,
-              dashWidth: 6,
-              dashSpace: 4,
-            ),
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(
-                vertical: SizeConfig.blockSizeVertical * 2.2,
-                horizontal: SizeConfig.blockSizeHorizontal * 4,
-              ),
-              color: Colors.white,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.cloud_upload_outlined,
-                        color: utilities.colorBlueDark,
+                  Material(
+                    color: const Color(0xFFEDEFF5),
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      onTap: () {
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        } else {
+                          context.go(AppRoutes.prestataireActivation);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(Icons.chevron_left, color: navy, size: 28),
                       ),
-                      SizedBox(width: SizeConfig.blockSizeHorizontal * 2.5),
-                      SizedBox(
-                        width: SizeConfig.blockSizeHorizontal * 45,
-                        child: Text(
-                          fileName ?? 'doc_pick_hint'.tr(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: hasFile
-                                ? Colors.black87
-                                : utilities.colorGreyDark,
-                            fontSize: SizeConfig.fontSize(
-                              SizeConfig.blockSizeHorizontal * 3.0,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
+                  const SizedBox(width: 12),
                   Text(
-                    'Fichier',
-                    style: TextStyle(
-                      color: utilities.colorBlueDark,
-                      fontWeight: FontWeight.w500,
-                      fontSize: SizeConfig.fontSize(
-                        SizeConfig.blockSizeHorizontal * 3,
-                      ),
+                    'presta_docs_title'.tr(),
+                    style: const TextStyle(
+                      color: navy,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x12020B51),
+                          blurRadius: 16,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 64,
+                          height: 64,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              CircularProgressIndicator(
+                                value: _progressPercent,
+                                strokeWidth: 6,
+                                backgroundColor: const Color(0xFFE7E9F2),
+                                color: navy,
+                              ),
+                              Text(
+                                '$percent%',
+                                style: const TextStyle(
+                                  color: navy,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _hasRequiredLocally
+                                    ? 'presta_docs_ready_title'.tr()
+                                    : 'presta_docs_todo_title'.tr(),
+                                style: const TextStyle(
+                                  color: navy,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'presta_docs_todo_body'.tr(),
+                                style: const TextStyle(
+                                  color: muted,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  for (final doc in _allDocs) ...[
+                    _DocCard(
+                      title: doc['label']!,
+                      optional: !isPrestataireValidationRequiredDocType(
+                        doc['typeCode']!,
+                      ),
+                      fileName: _displayFileName(doc['typeCode']!),
+                      hasFile: _hasFileFor(doc['typeCode']!),
+                      isPending: _isPendingUpload(doc['typeCode']!),
+                      isSaved:
+                          _existingByType.containsKey(doc['typeCode']!) &&
+                          !_isPendingUpload(doc['typeCode']!),
+                      onTap: _isSubmitting
+                          ? null
+                          : () => _pickFileFor(doc['typeCode']!),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              color: Colors.white,
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottom),
+              child: SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: FilledButton(
+                  onPressed: _isSubmitting ? null : _onSubmit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: navy,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: navy.withValues(alpha: 0.65),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'edit_save'.tr(),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
   Future<void> _pickFileFor(String typeCode) async {
-    final file = await DocumentPickerHelper.pickDocument(context);
-    if (!mounted || file == null) return;
-    setState(() {
-      _pickedFiles[typeCode] = file;
-    });
+    if (_isSubmitting || _pickingFile) return;
+    _pickingFile = true;
+    try {
+      final file = await DocumentPickerHelper.pickDocument(context);
+      if (!mounted || file == null || _isSubmitting) return;
+      setState(() {
+        _pickedFiles[typeCode] = file;
+      });
+    } finally {
+      _pickingFile = false;
+    }
   }
 
   Future<void> _onSubmit() async {
+    if (_isSubmitting) return;
     final userProvider = Provider.of<UserProvider>(context, listen: false);
 
-    final documents = <Map<String, String>>[];
-
+    final pending = <Map<String, dynamic>>[];
     for (final doc in _allDocs) {
       final typeCode = doc['typeCode']!;
       final picked = _pickedFiles[typeCode];
       if (picked == null) continue;
-      final up = await Authcontroller.instance.uploadDocument(
-        path: picked.path,
-        bytes: picked.bytes?.isNotEmpty == true ? picked.bytes : null,
-        name: safePickFileName(picked),
-      );
-      if (up.url == null || up.url!.isEmpty) {
-        if (!mounted) return;
-        Utilities().showMesage(
-          context,
-          'error',
-          up.error ?? 'Échec de l\'upload: ${doc['label']}',
-        );
-        return;
-      }
-      documents.add({
-        'typeCode': typeCode,
-        'fichierUrl': up.url!,
-        'nomFichier': picked.name,
-      });
+      pending.add({'doc': doc, 'picked': picked});
     }
 
-    if (documents.isEmpty) {
-      if (!mounted) return;
+    if (pending.isEmpty) {
       if (userProvider.hasAllRequiredPrestataireDocuments ||
-          _hasAllDocsLocally) {
-        context.go(AppRoutes.prestataireValidation);
+          _hasRequiredLocally) {
+        _leaveToActivation();
         return;
       }
       Utilities().showMesage(
@@ -517,10 +440,33 @@ class _PrestataireUploadDocumentsState
       return;
     }
 
-    setState(() {
-      _isSubmitting = true;
-    });
+    setState(() => _isSubmitting = true);
     try {
+      final documents = <Map<String, String>>[];
+      for (final item in pending) {
+        final doc = item['doc'] as Map<String, String>;
+        final picked = item['picked'] as PlatformFile;
+        final up = await Authcontroller.instance.uploadDocument(
+          path: picked.path,
+          bytes: picked.bytes?.isNotEmpty == true ? picked.bytes : null,
+          name: safePickFileName(picked),
+        );
+        if (up.url == null || up.url!.isEmpty) {
+          if (!mounted) return;
+          Utilities().showMesage(
+            context,
+            'error',
+            up.error ?? 'Échec de l\'upload: ${doc['label']}',
+          );
+          return;
+        }
+        documents.add({
+          'typeCode': doc['typeCode']!,
+          'fichierUrl': up.url!,
+          'nomFichier': picked.name,
+        });
+      }
+
       var res = await PrestatairesController.instance.updateMyDocuments(
         token: userProvider.token ?? '',
         documents: documents,
@@ -541,7 +487,8 @@ class _PrestataireUploadDocumentsState
           _syncExistingFromProvider(userProvider);
           _mergeUploadedDocumentsLocally(documents);
         });
-        final readyForValidation = _hasAllDocsLocally ||
+        final readyForValidation =
+            _hasRequiredLocally ||
             userProvider.hasAllRequiredPrestataireDocuments;
         final missing = _missingDocLabels();
         if (readyForValidation) {
@@ -550,7 +497,7 @@ class _PrestataireUploadDocumentsState
             'success',
             'Documents envoyés. Vérification en cours.',
           );
-          context.go(AppRoutes.prestataireValidation);
+          _leaveToActivation();
         } else {
           Utilities().showMesage(
             context,
@@ -571,11 +518,175 @@ class _PrestataireUploadDocumentsState
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isSubmitting = false;
-        });
+        setState(() => _isSubmitting = false);
       }
     }
+  }
+}
+
+class _DocCard extends StatelessWidget {
+  const _DocCard({
+    required this.title,
+    required this.optional,
+    required this.fileName,
+    required this.hasFile,
+    required this.isPending,
+    required this.isSaved,
+    required this.onTap,
+  });
+
+  final String title;
+  final bool optional;
+  final String? fileName;
+  final bool hasFile;
+  final bool isPending;
+  final bool isSaved;
+  final VoidCallback? onTap;
+
+  static const _navy = Color(0xFF020B51);
+  static const _muted = Color(0xFF8B8EA3);
+
+  String get _statusLabel {
+    if (isPending) return 'presta_doc_status_selected'.tr();
+    if (isSaved) return 'presta_doc_status_pending'.tr();
+    return 'presta_doc_missing'.tr();
+  }
+
+  Color get _statusBg {
+    if (isPending) return const Color(0xFFFFF3E0);
+    if (isSaved) return const Color(0xFFE8F8EF);
+    return const Color(0xFFEEF0F6);
+  }
+
+  Color get _statusFg {
+    if (isPending) return const Color(0xFFEF6C00);
+    if (isSaved) return const Color(0xFF1DBF73);
+    return _muted;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12020B51),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (optional)
+                Text(
+                  'presta_doc_optional_label'.tr(),
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: _statusBg,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              _statusLabel,
+              style: TextStyle(
+                color: _statusFg,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: CustomPaint(
+                painter: _DashedBorderPainter(
+                  color: const Color(0xFFC9CEDD),
+                  strokeWidth: 1.4,
+                  dashWidth: 5,
+                  dashSpace: 4,
+                  radius: 16,
+                ),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 22,
+                    horizontal: 16,
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8ECF8),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.upload_rounded,
+                          color: _navy,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        hasFile
+                            ? (fileName ?? 'presta_doc_uploaded'.tr())
+                            : 'presta_docs_add'.tr(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'presta_docs_add_hint'.tr(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: _muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -584,12 +695,14 @@ class _DashedBorderPainter extends CustomPainter {
   final double strokeWidth;
   final double dashWidth;
   final double dashSpace;
+  final double radius;
 
   _DashedBorderPainter({
     required this.color,
     this.strokeWidth = 1.5,
     this.dashWidth = 6,
     this.dashSpace = 4,
+    this.radius = 0,
   });
 
   @override
@@ -599,32 +712,18 @@ class _DashedBorderPainter extends CustomPainter {
       ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke;
 
-    final topLeft = const Offset(0, 0);
-    final topRight = Offset(size.width, 0);
-    final bottomRight = Offset(size.width, size.height);
-    final bottomLeft = Offset(0, size.height);
-
-    _drawDashedLine(canvas, paint, topLeft, topRight);
-    _drawDashedLine(canvas, paint, topRight, bottomRight);
-    _drawDashedLine(canvas, paint, bottomRight, bottomLeft);
-    _drawDashedLine(canvas, paint, bottomLeft, topLeft);
-  }
-
-  void _drawDashedLine(Canvas canvas, Paint paint, Offset start, Offset end) {
-    final dx = end.dx - start.dx;
-    final dy = end.dy - start.dy;
-    final distance = math.sqrt(dx * dx + dy * dy);
-    if (distance == 0) return;
-    final direction = Offset(dx / distance, dy / distance);
-    double progress = 0;
-    while (progress < distance) {
-      final currentDashWidth = progress + dashWidth < distance
-          ? dashWidth
-          : distance - progress;
-      final dashStart = start + direction * progress;
-      final dashEnd = start + direction * (progress + currentDashWidth);
-      canvas.drawLine(dashStart, dashEnd, paint);
-      progress += dashWidth + dashSpace;
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    for (final metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final next = math.min(distance + dashWidth, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance = next + dashSpace;
+      }
     }
   }
 

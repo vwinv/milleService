@@ -1,10 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/providers/settings_provider.dart';
-import 'package:milleservices/services/sizeConfig.dart';
-import 'package:milleservices/services/utilities.dart';
-import 'package:milleservices/widgets/customButton.dart';
+import 'package:milleservices/router/app_routes.dart';
 import 'package:provider/provider.dart';
 
 enum UserProfileChoice { particulier, prestataire }
@@ -17,124 +16,137 @@ class ChooseProfile extends StatefulWidget {
 }
 
 class _ChooseProfileState extends State<ChooseProfile> {
+  static const _navy = Color(0xFF020B51);
+  static const _background = Color(0xFFF5F6FB);
+  static const _muted = Color(0xFF8B8EA3);
+
   UserProfileChoice _selected = UserProfileChoice.particulier;
+  bool _saving = false;
 
   Future<void> _onContinue() async {
-    if (_selected == UserProfileChoice.particulier) {
-      final settings = context.read<SettingsProvider>();
-      if (!mounted) return;
-      if (settings.locale == null) {
-        AppNavigation.goSettings(context);
-      } else {
-        AppNavigation.goParticulierHome(context);
-      }
-      return;
+    if (_saving) return;
+    setState(() => _saving = true);
+    final settings = context.read<SettingsProvider>();
+    final profile = _selected == UserProfileChoice.particulier
+        ? kAccountProfileParticulier
+        : kAccountProfilePrestataire;
+    await settings.setAccountProfile(profile);
+    if (!mounted) return;
+    if (profile == kAccountProfilePrestataire) {
+      AppNavigation.goPrestataireLogin(context);
+    } else {
+      AppNavigation.goParticulierHome(context);
     }
-    AppNavigation.goPrestataireLogin(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    SizeConfig().init(context);
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black),
-          onPressed: () => AppNavigation.pop(context),
-        ),
-        centerTitle: true,
-        title: Text(
-          'choose_profile_title'.tr(),
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: SizeConfig.blockSizeHorizontal * 4,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      backgroundColor: _background,
       body: SafeArea(
+        bottom: false,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: SizeConfig.blockSizeHorizontal * 6,
-                ),
-                child: Column(
-                  children: [
-                    SizedBox(height: SizeConfig.blockSizeVertical * 2),
-                    Image.asset('${Utilities().imagePath}logo.png'),
-                    SizedBox(height: SizeConfig.blockSizeVertical * 3),
-                    Text(
-                      'choose_profile_question'.tr(),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontSize: SizeConfig.blockSizeHorizontal * 5,
-                        fontWeight: FontWeight.bold,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 8, 28, 0),
+                child: Material(
+                  color: const Color(0xFFEDEFF5),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    onTap: () => context.go(AppRoutes.chooseCurrency),
+                    borderRadius: BorderRadius.circular(14),
+                    child: const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(
+                        Icons.chevron_left,
+                        color: _navy,
+                        size: 28,
                       ),
                     ),
-                    SizedBox(height: SizeConfig.blockSizeVertical * 1.5),
-                    Text(
-                      'choose_profile_subtitle'.tr(),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Utilities().colorGreyDark,
-                        fontSize: SizeConfig.blockSizeHorizontal * 3.2,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                    SizedBox(height: SizeConfig.blockSizeVertical * 3),
-                    _ProfileCard(
-                      selected: _selected == UserProfileChoice.particulier,
-                      icon: Icons.person,
-                      title: 'choose_profile_particulier_title'.tr(),
-                      description: 'choose_profile_particulier_desc'.tr(),
-                      onTap: () => setState(
-                        () => _selected = UserProfileChoice.particulier,
-                      ),
-                    ),
-                    SizedBox(height: SizeConfig.blockSizeVertical * 2),
-                    _ProfileCard(
-                      selected: _selected == UserProfileChoice.prestataire,
-                      icon: Icons.work_outline,
-                      title: 'choose_profile_prestataire_title'.tr(),
-                      description: 'choose_profile_prestataire_desc'.tr(),
-                      onTap: () => setState(
-                        () => _selected = UserProfileChoice.prestataire,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                SizeConfig.blockSizeHorizontal * 6,
-                SizeConfig.blockSizeVertical * 1,
-                SizeConfig.blockSizeHorizontal * 6,
-                SizeConfig.blockSizeVertical * 2,
+              padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
+              child: Text(
+                'choose_profile_question'.tr(),
+                style: const TextStyle(
+                  color: _navy,
+                  fontSize: 30,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              child: CustomButton(
-                onTap: _onContinue,
-                title: Center(
-                  child: Text(
-                    'choose_profile_continue'.tr(),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: SizeConfig.blockSizeHorizontal * 4,
-                      fontWeight: FontWeight.bold,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+              child: Text(
+                'choose_profile_subtitle'.tr(),
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: _ProfileCard(
+                selected: _selected == UserProfileChoice.particulier,
+                icon: Icons.home_outlined,
+                title: 'choose_profile_particulier_title'.tr(),
+                description: 'choose_profile_particulier_desc'.tr(),
+                onTap: () => setState(
+                  () => _selected = UserProfileChoice.particulier,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: _ProfileCard(
+                selected: _selected == UserProfileChoice.prestataire,
+                icon: Icons.handyman_outlined,
+                title: 'choose_profile_prestataire_title'.tr(),
+                description: 'choose_profile_prestataire_desc'.tr(),
+                onTap: () => setState(
+                  () => _selected = UserProfileChoice.prestataire,
+                ),
+              ),
+            ),
+            const Spacer(),
+            Container(
+              color: Colors.white,
+              padding: EdgeInsets.fromLTRB(
+                28,
+                14,
+                28,
+                MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              child: SizedBox(
+                height: 56,
+                child: FilledButton(
+                  onPressed: _saving ? null : _onContinue,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _navy,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: _navy.withValues(alpha: 0.7),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  child: Text('choose_profile_continue'.tr()),
                 ),
-                color: Utilities().colorBlueDark,
-                borderColor: Colors.white,
-                width: double.infinity,
-                height: SizeConfig.blockSizeVertical * 6,
-                borderRadius: SizeConfig.blockSizeHorizontal * 10,
               ),
             ),
           ],
@@ -159,88 +171,103 @@ class _ProfileCard extends StatelessWidget {
   final String description;
   final VoidCallback onTap;
 
+  static const _navy = Color(0xFF020B51);
+
   @override
   Widget build(BuildContext context) {
-    SizeConfig().init(context);
-    final borderColor = selected
-        ? Utilities().colorBlueDark
-        : Utilities().colorGreyDark.withOpacity(0.25);
-    final backgroundColor = selected
-        ? Utilities().colorBlueLight.withOpacity(0.35)
-        : Colors.white;
-    final titleColor = selected ? Colors.black : Utilities().colorGreyDark;
-    final descriptionColor = selected
-        ? Colors.black87
-        : Utilities().colorGreyDark.withOpacity(0.85);
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(SizeConfig.blockSizeHorizontal * 4),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(
-            SizeConfig.blockSizeHorizontal * 4,
+    return Material(
+      color: selected ? const Color(0xFFF3F5FC) : Colors.white,
+      elevation: selected ? 0 : 1,
+      shadowColor: const Color(0x14000000),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? _navy : const Color(0xFFE6E8F0),
+              width: selected ? 1.6 : 1,
+            ),
           ),
-          border: Border.all(color: borderColor, width: selected ? 2 : 1),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: SizeConfig.blockSizeHorizontal * 12,
-              height: SizeConfig.blockSizeHorizontal * 12,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(
-                  SizeConfig.blockSizeHorizontal * 2.5,
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: selected ? Colors.white : const Color(0xFFF3F4F8),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: _navy, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        color: Color(0xFF6E7285),
+                        fontSize: 13.5,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Icon(
-                icon,
-                color: selected
-                    ? Utilities().colorBlueDark
-                    : Utilities().colorGreyDark,
-                size: SizeConfig.blockSizeHorizontal * 6,
-              ),
-            ),
-            SizedBox(width: SizeConfig.blockSizeHorizontal * 3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: titleColor,
-                      fontSize: SizeConfig.blockSizeHorizontal * 4,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
-                  Text(
-                    description,
-                    style: TextStyle(
-                      color: descriptionColor,
-                      fontSize: SizeConfig.blockSizeHorizontal * 3.2,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: SizeConfig.blockSizeHorizontal * 2),
-            Icon(
-              selected ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: selected
-                  ? Utilities().colorBlueDark
-                  : Utilities().colorGreyDark.withOpacity(0.4),
-              size: SizeConfig.blockSizeHorizontal * 6,
-            ),
-          ],
+              const SizedBox(width: 8),
+              _RadioMark(selected: selected),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _RadioMark extends StatelessWidget {
+  const _RadioMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? const Color(0xFF020B51) : const Color(0xFFC9CDD8),
+          width: 1.6,
+        ),
+      ),
+      child: selected
+          ? Center(
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF020B51),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

@@ -2,7 +2,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:milleservices/services/fcm_debug_log.dart';
-import 'package:milleservices/services/push_local_notifications.dart';
+import 'package:milleservices/services/push_local_notifications.dart'
+    show displayPushFromRemoteMessage, initPushLocalNotifications;
 
 /// Doit être enregistré **une fois** avec
 /// `FirebaseMessaging.onBackgroundMessage(fcmBackgroundHandler)` **avant** `runApp`
@@ -17,12 +18,22 @@ Future<void> fcmBackgroundHandler(RemoteMessage message) async {
     'dataKeys=${message.data.keys.join(",")}',
   );
 
-  // Si le payload contient déjà une section `notification`, FCM affiche la barre système seul(e).
-  // Sinon (data-only), il faut une notification locale pour que l’utilisateur la voie hors de l’app.
+  // Toujours (ré)créer le canal Android : sans lui, FCM system tray peut
+  // silencier les notifs quand l'app est fermée.
+  try {
+    await initPushLocalNotifications();
+  } catch (e) {
+    fcmAppLog('RÉCEPTION', 'arrière-plan : init canal local erreur: $e');
+  }
+
+  // Si le payload contient déjà une section `notification`, FCM affiche la barre système
+  // sur la plupart des appareils. Sur certains OEM Android le heads-up rate, on
+  // affiche aussi une notif locale si title/body sont dans `data` (idempotent
+  // via id hash) — mais on évite le doublon quand le bloc notification est présent.
   if (message.notification != null) {
     fcmAppLog(
       'RÉCEPTION',
-      'arrière-plan : bloc notification présent → pas de doublon local',
+      'arrière-plan : bloc notification présent → affichage système FCM',
     );
     return;
   }

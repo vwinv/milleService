@@ -123,4 +123,65 @@ class NotificationController {
       }
     }
   }
+
+  /// Signale une activité app (annule / recalcule les relances d'inactivité).
+  Future<void> touchActivity(String token) async {
+    try {
+      await dio.patch(
+        "/notifications/activity",
+        options: Options(
+          headers: {
+            "Content-Type": "application/json",
+            "authorization": "Bearer $token",
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('touchActivity: $e');
+    }
+  }
+
+  /// Enregistre la consultation d'un service (relance si pas de demande).
+  Future<void> trackServiceBrowse(
+    String token, {
+    String? serviceId,
+    String? cataloguePrestationId,
+  }) async {
+    try {
+      await dio.post(
+        "/notifications/service-browse",
+        data: json.encode({
+          if (serviceId != null && serviceId.isNotEmpty) "serviceId": serviceId,
+          if (cataloguePrestationId != null && cataloguePrestationId.isNotEmpty)
+            "cataloguePrestationId": cataloguePrestationId,
+        }),
+        options: Options(
+          headers: {
+            "Content-Type": "application/json",
+            "authorization": "Bearer $token",
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('trackServiceBrowse: $e');
+    }
+  }
+
+  /// Opt-in / opt-out marketing côté serveur.
+  Future<void> setMarketingPreference(String token, bool enabled) async {
+    try {
+      await dio.patch(
+        "/notifications/marketing-preference",
+        data: json.encode({"enabled": enabled}),
+        options: Options(
+          headers: {
+            "Content-Type": "application/json",
+            "authorization": "Bearer $token",
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('setMarketingPreference: $e');
+    }
+  }
 }

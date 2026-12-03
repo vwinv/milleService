@@ -482,6 +482,11 @@ class NotificationService {
     await prefs.setBool(_notificationKey, enabled);
     print('🔔 Préférence sauvegardée dans SharedPreferences');
 
+    final userToken = context.read<UserProvider>().token;
+    if (userToken != null && userToken.isNotEmpty) {
+      await notificationController.setMarketingPreference(userToken, enabled);
+    }
+
     if (!_firebaseEnabled) {
       // On enregistre seulement la préférence locale, sans toucher à Firebase.
       print(
@@ -502,7 +507,6 @@ class NotificationService {
       print('🔔 Désactivation des notifications...');
       // Supprimer le fcmToken si les notifications sont désactivées
       final fcmToken = await _firebaseMessaging.getToken();
-      final userToken = context.read<UserProvider>().token;
       print('🔔 Token FCM: ${fcmToken != null ? "✅ Présent" : "❌ Null"}');
       print(
         '🔔 Token utilisateur: ${userToken != null ? "✅ Présent" : "❌ Null"}',
@@ -596,8 +600,23 @@ class NotificationService {
         '🔔 ✅ Device info: ${deviceData["platform"]} - ${deviceData["info"]}',
       );
 
-      // 3. Obtenir le token FCM
+      // 3. Obtenir le token FCM (iOS : attendre APNS sinon push background cassé)
       print('🔔 3. Récupération du token FCM...');
+      if (Platform.isIOS) {
+        String? apns;
+        for (var attempt = 0; attempt < 10; attempt++) {
+          apns = await _firebaseMessaging.getAPNSToken();
+          if (apns != null && apns.isNotEmpty) break;
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+        }
+        if (apns == null || apns.isEmpty) {
+          print(
+            '🔔 ⚠️ Token APNS indisponible après attente — getToken peut échouer en background',
+          );
+        } else {
+          print('🔔 ✅ Token APNS prêt');
+        }
+      }
       final fcmToken = await _firebaseMessaging.getToken();
       if (fcmToken == null) {
         print('🔔 ❌ ERREUR: Token FCM null, enregistrement ignoré');

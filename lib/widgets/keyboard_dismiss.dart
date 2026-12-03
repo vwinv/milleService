@@ -25,16 +25,23 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       };
 }
 
+/// Marque la liste d'adresses pour que le tap ne ferme pas le clavier avant la sélection.
+const kAddressSuggestionMeta = 'address-suggestion';
+
 /// Enveloppe l'app : ferme le clavier si le tap n'est pas sur un champ de saisie.
 class KeyboardDismissOnTap extends StatelessWidget {
   const KeyboardDismissOnTap({super.key, required this.child});
 
   final Widget child;
 
-  /// Ne pas fermer si le tap vise directement une zone de texte éditable.
-  static bool _tapIsOnTextInput(HitTestResult result) {
+  /// Ne pas fermer si le tap vise le champ ou une suggestion d'adresse.
+  static bool _tapKeepsFocus(HitTestResult result) {
     for (final HitTestEntry entry in result.path) {
-      if (entry.target is RenderEditable) return true;
+      final target = entry.target;
+      if (target is RenderEditable) return true;
+      if (target is RenderMetaData && target.metaData == kAddressSuggestionMeta) {
+        return true;
+      }
     }
     return false;
   }
@@ -54,7 +61,7 @@ class KeyboardDismissOnTap extends StatelessWidget {
           event.position,
           view.viewId,
         );
-        if (!_tapIsOnTextInput(hitTest)) {
+        if (!_tapKeepsFocus(hitTest)) {
           focus.unfocus();
         }
       },

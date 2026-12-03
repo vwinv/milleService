@@ -191,7 +191,15 @@ class _PrestataireConfirmPrestationState
     SizeConfig().init(context);
     final p = _prestation;
     final clientNom = p.particulier?.displayName ?? '—';
-    final typeTache = p.typeDeTache ?? p.service?.libelle ?? '—';
+    final typeTache = p.prestations.isNotEmpty
+        ? p.prestations
+              .map((ligne) {
+                final price = ligne.prix;
+                if (price == null || price <= 0) return ligne.libelle;
+                return '${ligne.libelle} (${price.toStringAsFixed(0)} F)';
+              })
+              .join(', ')
+        : (p.typeDeTache ?? p.service?.libelle ?? '—');
     final adresse =
         p.adresse ?? (p.ville != null && p.ville!.isNotEmpty ? p.ville! : '—');
     final description = p.description ?? 'Aucune description.';

@@ -204,6 +204,7 @@
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				B72DD3B16F11B36193AD2745 /* [CP] Embed Pods Frameworks */,
 				6F01876CDDAACD4EAD8A8833 /* [CP] Copy Pods Resources */,
+				A1RESIGN1E4923F5004D2608 /* Re-sign App */,
 			);
 			buildRules = (
 			);
@@ -368,6 +369,21 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
 		};
+		A1RESIGN1E4923F5004D2608 /* Re-sign App */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Re-sign App";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${PLATFORM_NAME}\" != \"iphoneos\" ]; then\n  exit 0\nfi\nif [ -z \"${EXPANDED_CODE_SIGN_IDENTITY}\" ] || [ \"${EXPANDED_CODE_SIGN_IDENTITY}\" = \"-\" ]; then\n  exit 0\nfi\nENTITLEMENTS=\"${SRCROOT}/${CODE_SIGN_ENTITLEMENTS}\"\nif [ ! -f \"${ENTITLEMENTS}\" ]; then\n  ENTITLEMENTS=\"${CODE_SIGN_ENTITLEMENTS}\"\nfi\nAPP=\"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\"\nOBJC=\"${APP}/Frameworks/objective_c.framework/objective_c\"\nif [ -f \"${OBJC}\" ] && /usr/bin/vtool -show-build \"${OBJC}\" 2>/dev/null | /usr/bin/awk '/platform /{print $2; exit}' | /usr/bin/grep -qx 'IOSSIMULATOR'; then\n  DEVICE_DYLIB=\"\"\n  for candidate in \"${SRCROOT}/../.dart_tool/hooks_runner/shared/objective_c/build\"/*/objective_c.dylib; do\n    if [ -f \"${candidate}\" ] && /usr/bin/vtool -show-build \"${candidate}\" 2>/dev/null | /usr/bin/awk '/platform /{print $2; exit}' | /usr/bin/grep -qx 'IOS'; then\n      DEVICE_DYLIB=\"${candidate}\"\n      break\n    fi\n  done\n  if [ -z \"${DEVICE_DYLIB}\" ]; then\n    echo \"error: objective_c.framework is a simulator binary and no iPhone binary was found\" >&2\n    exit 1\n  fi\n  echo \"Replacing simulator objective_c.framework with ${DEVICE_DYLIB}\"\n  /bin/cp \"${DEVICE_DYLIB}\" \"${OBJC}\"\n  /usr/bin/install_name_tool -id \"@rpath/objective_c.framework/objective_c\" \"${OBJC}\"\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" --generate-entitlement-der --timestamp=none \"${APP}/Frameworks/objective_c.framework\"\nfi\nfind \"${APP}/Frameworks\" -name '*.framework' -print0 2>/dev/null | while IFS= read -r -d '' framework; do\n  if /usr/bin/codesign -dv \"${framework}\" 2>&1 | grep -q 'Signature=adhoc'; then\n    /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" --generate-entitlement-der --timestamp=none \"${framework}\"\n  fi\ndone\n/usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" --entitlements \"${ENTITLEMENTS}\" --generate-entitlement-der --timestamp=none \"${APP}\"\n";
+		};
 		B72DD3B16F11B36193AD2745 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -478,7 +494,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = iphoneos;
@@ -504,7 +520,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.11;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mille.services;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -613,7 +629,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -664,7 +680,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = iphoneos;
@@ -692,7 +708,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.11;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mille.services;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -720,7 +736,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.11;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.mille.services;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

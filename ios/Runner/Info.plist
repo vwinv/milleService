@@ -38,6 +38,13 @@
 	<string>En arrière-plan, la position permet aux clients de vous voir sur la carte pendant une prestation.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Votre position servira à afficher la carte, les trajets et à mettre à jour votre localisation pour les prestations.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>En mode développement, Mille Services se connecte à l’API locale disponible sur votre Mac.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Cette application souhaite enregistrer des photos dans votre photothèque.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -48,6 +55,7 @@
 	<array>
 		<string>tel</string>
 		<string>sms</string>
+		<string>whatsapp</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
@@ -57,6 +65,10 @@
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyleLightContent</string>
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<true/>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>

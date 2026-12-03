@@ -109,6 +109,7 @@ class PaiementSoftPaySheet extends StatefulWidget {
     required this.montantLabel,
     required this.onSoftPay,
     this.email,
+    this.initialMethod,
     this.verifyBeforeComplete,
   });
 
@@ -119,6 +120,9 @@ class PaiementSoftPaySheet extends StatefulWidget {
   final String initialTelephone;
   final String montantLabel;
   final String? email;
+
+  /// Pré-sélection Wave / OM / Free (`wave_sn` | `orange_money_sn` | `free_money_sn`).
+  final String? initialMethod;
 
   /// `method` : `wave_sn` | `orange_money_sn` | `free_money_sn`
   final Future<ResponseData> Function({
@@ -164,6 +168,21 @@ class _PaiementSoftPaySheetState extends State<PaiementSoftPaySheet> {
     _prenom = TextEditingController(text: widget.initialPrenom);
     _nom = TextEditingController(text: widget.initialNom);
     _tel = TextEditingController(text: widget.initialTelephone);
+    final seed = widget.initialMethod?.trim();
+    if (seed == 'wave_sn' ||
+        seed == 'orange_money_sn' ||
+        seed == 'free_money_sn') {
+      _method = seed;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _loading || _softResult != null) return;
+        final prenom = _prenom.text.trim();
+        final nom = _nom.text.trim();
+        final tel = _tel.text.trim().replaceAll(RegExp(r'\s+'), '');
+        if (prenom.isNotEmpty && nom.isNotEmpty && tel.length >= 8) {
+          unawaited(_onPayer());
+        }
+      });
+    }
   }
 
   @override

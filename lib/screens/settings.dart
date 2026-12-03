@@ -6,9 +6,6 @@ import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/router/app_routes.dart';
 import 'package:milleservices/services/app_locale.dart';
-import 'package:milleservices/services/sizeConfig.dart';
-import 'package:milleservices/services/utilities.dart';
-import 'package:milleservices/widgets/customButton.dart';
 import 'package:provider/provider.dart';
 
 class Settings extends StatefulWidget {
@@ -19,6 +16,9 @@ class Settings extends StatefulWidget {
 }
 
 class _SettingsState extends State<Settings> {
+  static const _navy = Color(0xFF020B51);
+  static const _background = Color(0xFFF5F6FB);
+
   UserProvider? _userProvider;
   String _selectedLanguage = 'fr';
   bool _languageInitialized = false;
@@ -37,112 +37,105 @@ class _SettingsState extends State<Settings> {
     }
   }
 
+  void _onBack() {
+    final userProvider = _userProvider ?? context.read<UserProvider>();
+    final isGuest = !userProvider.isAuthenticated || userProvider.user == null;
+    if (isGuest) {
+      final settings = context.read<SettingsProvider>();
+      if (settings.locale != null) {
+        AppNavigation.goAccueil(context);
+        return;
+      }
+      AppNavigation.goWelcome(context);
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    AppNavigation.goHome(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    SizeConfig().init(context);
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        leading: const SizedBox(),
-        title: Text(
-          'settings_choose_language'.tr(),
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: SizeConfig.fontSize(SizeConfig.blockSizeHorizontal * 5),
-          ),
-        ),
-      ),
-      body: Padding(
-        padding: EdgeInsets.only(
-          left: SizeConfig.blockSizeHorizontal * 15,
-          right: SizeConfig.blockSizeHorizontal * 15,
-          top: SizeConfig.blockSizeVertical * 5,
-        ),
+      backgroundColor: _background,
+      body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: SizeConfig.blockSizeVertical * 5),
-            _buildLanguageOption(
-              flag: '🇫🇷',
-              language: 'Français',
-              value: 'fr',
-            ),
-            const Divider(height: 1),
-            _buildLanguageOption(
-              flag: '🇬🇧',
-              language: 'profil_lang_en'.tr(),
-              value: 'en',
-            ),
-
-            Padding(
-              padding: EdgeInsets.only(top: SizeConfig.blockSizeVertical * 10),
-              child: CustomButton(
-                onTap: _onCommencer,
-                title: Center(
-                  child: Text(
-                    'abonnement_start'.tr(),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: SizeConfig.blockSizeHorizontal * 4,
-                      fontWeight: FontWeight.bold,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 8, 28, 0),
+                child: Material(
+                  color: const Color(0xFFEDEFF5),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    onTap: _onBack,
+                    borderRadius: BorderRadius.circular(14),
+                    child: const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(Icons.chevron_left, color: _navy, size: 28),
                     ),
                   ),
                 ),
-                color: Utilities().colorBlueDark,
-                borderColor: Utilities().colorBlueDark,
-                width: SizeConfig.blockSizeHorizontal * 90,
-                height: SizeConfig.blockSizeVertical * 6,
-                borderRadius: SizeConfig.blockSizeHorizontal * 10,
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLanguageOption({
-    required String flag,
-    required String language,
-    required String value,
-  }) {
-    return InkWell(
-      onTap: () => setState(() => _selectedLanguage = value),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          vertical: SizeConfig.blockSizeVertical * 2,
-          horizontal: SizeConfig.blockSizeHorizontal * 4,
-        ),
-        child: Row(
-          children: [
-            Text(
-              flag,
-              style: TextStyle(
-                fontSize: SizeConfig.fontSize(
-                  SizeConfig.blockSizeHorizontal * 8,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 18, 28, 18),
+              child: Text(
+                'settings_choose_language'.tr(),
+                style: const TextStyle(
+                  color: _navy,
+                  fontSize: 28,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            SizedBox(width: SizeConfig.blockSizeHorizontal * 3),
-            Text(
-              language,
-              style: TextStyle(
-                fontSize: SizeConfig.fontSize(
-                  SizeConfig.blockSizeHorizontal * 4,
-                ),
-                color: Colors.black,
-                fontWeight: _selectedLanguage == value
-                    ? FontWeight.bold
-                    : FontWeight.normal,
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(28, 0, 28, 16),
+                itemCount: appLanguages.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final language = appLanguages[index];
+                  return _LanguageCard(
+                    flag: language.flag,
+                    label: language.label,
+                    selected: _selectedLanguage == language.code,
+                    onTap: () =>
+                        setState(() => _selectedLanguage = language.code),
+                  );
+                },
               ),
             ),
-            const Spacer(),
-            Radio<String>(
-              value: value,
-              groupValue: _selectedLanguage,
-              onChanged: (v) => setState(() => _selectedLanguage = value),
-              activeColor: Colors.green,
+            Container(
+              color: Colors.white,
+              padding: EdgeInsets.fromLTRB(28, 14, 28, bottomInset),
+              child: SizedBox(
+                height: 56,
+                child: FilledButton(
+                  onPressed: _onCommencer,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _navy,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Text('choose_profile_continue'.tr()),
+                ),
+              ),
             ),
           ],
         ),
@@ -158,15 +151,11 @@ class _SettingsState extends State<Settings> {
 
     final isGuest = !userProvider.isAuthenticated || userProvider.user == null;
     if (isGuest) {
-      AppNavigation.goParticulierHome(context);
+      AppNavigation.continueAfterOnboarding(context);
     } else {
       final role = userProvider.user!.role?.toString().toUpperCase() ?? '';
       if (role == 'PRESTATAIRE' && userProvider.isPrestataireActif) {
-        context.go(
-          userProvider.hasAbonnementValide
-              ? AppRoutes.prestataireHome
-              : AppRoutes.prestataireAbonnement,
-        );
+        context.go(AppRoutes.prestataireHome);
       } else {
         AppNavigation.goHome(context);
       }
@@ -177,5 +166,93 @@ class _SettingsState extends State<Settings> {
     if (context.locale.languageCode != locale.languageCode) {
       await context.setLocale(locale);
     }
+  }
+}
+
+class _LanguageCard extends StatelessWidget {
+  const _LanguageCard({
+    required this.flag,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String flag;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const _navy = Color(0xFF020B51);
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? const Color(0xFFF3F5FC) : Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? _navy : const Color(0xFFE6E8F0),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Text(flag, style: const TextStyle(fontSize: 26)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              _RadioMark(selected: selected),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RadioMark extends StatelessWidget {
+  const _RadioMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? const Color(0xFF020B51) : const Color(0xFFC9CDD8),
+          width: 1.6,
+        ),
+      ),
+      child: selected
+          ? Center(
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF020B51),
+                ),
+              ),
+            )
+          : null,
+    );
   }
 }

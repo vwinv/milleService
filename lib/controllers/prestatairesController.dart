@@ -73,6 +73,46 @@ class PrestatairesController {
     return _checkInternetConnection();
   }
 
+  /// Prestataires ayant reçu une demande, du plus récent au plus ancien.
+  Future<ResponseData> getRecentProviders() async {
+    try {
+      final hasInternet = await _checkInternetConnection();
+      if (!hasInternet) {
+        return ResponseData(
+          success: false,
+          message:
+              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+          data: null,
+          status: 0,
+          emailNotVerified: false,
+        );
+      }
+      final response = await dio.get(
+        '/prestataires/public/recents',
+        options: Options(
+          headers: {"Content-Type": "application/json"},
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final raw = response.data;
+      return ResponseData.fromJson({
+        "success": raw is Map ? raw['success'] : response.statusCode == 200,
+        "data": raw is Map ? raw['data'] : null,
+        "message": raw is Map ? (raw['message'] ?? '') : '',
+        "emailNotVerified": "null",
+        "status": response.statusCode,
+      });
+    } on DioException catch (e) {
+      return ResponseData.fromJson({
+        "success": false,
+        "data": null,
+        "status": e.response?.statusCode ?? 500,
+        "message": _messageFromApiBody(e.response?.data),
+        "emailNotVerified": "null",
+      });
+    }
+  }
+
   Future<ResponseData> getFavoris({
     double? lat,
     double? lng,
@@ -162,8 +202,23 @@ class PrestatairesController {
     }
   }
 
+  /// Services actifs les plus demandés (GET /services/populaires).
+  Future<ResponseData> getPopularServices() {
+    return getCategories(path: "/services/populaires");
+  }
+
+  /// Prestations proposées pour un service (GET /services/:id/prestations).
+  Future<ResponseData> getServicePrestations(
+    String serviceId, {
+    String? lang,
+  }) {
+    final code = lang?.trim().toLowerCase() ?? '';
+    final query = code.isEmpty ? '' : '?lang=$code';
+    return getCategories(path: "/services/$serviceId/prestations$query");
+  }
+
   /// Récupère la liste des catégories de services actives (GET /services).
-  Future<ResponseData> getCategories() async {
+  Future<ResponseData> getCategories({String path = "/services"}) async {
     try {
       bool hasInternet = await _checkInternetConnection();
       if (!hasInternet) {
@@ -177,7 +232,7 @@ class PrestatairesController {
         );
       }
       final response = await dio.get(
-        "/services",
+        path,
         options: Options(
           headers: {"Content-Type": "application/json"},
           validateStatus: (status) => status != null && status < 500,
@@ -985,5 +1040,161 @@ class PrestatairesController {
         "emailNotVerified": false,
       });
     }
+  }
+
+  Future<ResponseData> getMyCatalogue(String? token) {
+    return _authRequest(
+      token,
+      (options) => dio.get('/prestataires/me/catalogue', options: options),
+    );
+  }
+
+  Future<ResponseData> updatePrixDeplacement({
+    required String token,
+    required String serviceId,
+    required double prixDeplacement,
+  }) {
+    return _authRequest(
+      token,
+      (options) => dio.patch(
+        '/prestataires/me/services/$serviceId/prix-deplacement',
+        data: {'prixDeplacement': prixDeplacement},
+        options: options,
+      ),
+    );
+  }
+
+  Future<ResponseData> createOffre({
+    required String token,
+    required String serviceId,
+    required String libelle,
+    String? description,
+    double? prix,
+    String? cataloguePrestationId,
+  }) {
+    return _authRequest(
+      token,
+      (options) => dio.post(
+        '/prestataires/me/services/$serviceId/prestations',
+        data: {
+          'libelle': libelle,
+          if (description != null && description.isNotEmpty)
+            'description': description,
+          'prix': prix,
+          if (cataloguePrestationId != null &&
+              cataloguePrestationId.trim().isNotEmpty)
+            'cataloguePrestationId': cataloguePrestationId.trim(),
+        },
+        options: options,
+      ),
+    );
+  }
+
+  Future<ResponseData> updateOffre({
+    required String token,
+    required String offreId,
+    required String libelle,
+    String? description,
+    double? prix,
+    String? cataloguePrestationId,
+  }) {
+    return _authRequest(
+      token,
+      (options) => dio.patch(
+        '/prestataires/me/prestations/$offreId',
+        data: {
+          'libelle': libelle,
+          'description': description ?? '',
+          'prix': prix,
+          if (cataloguePrestationId != null &&
+              cataloguePrestationId.trim().isNotEmpty)
+            'cataloguePrestationId': cataloguePrestationId.trim(),
+        },
+        options: options,
+      ),
+    );
+  }
+
+  Future<ResponseData> deleteOffre({
+    required String token,
+    required String offreId,
+  }) {
+    return _authRequest(
+      token,
+      (options) => dio.delete(
+        '/prestataires/me/prestations/$offreId',
+        options: options,
+      ),
+    );
+  }
+
+  Future<ResponseData> _authRequest(
+    String? token,
+    Future<Response<dynamic>> Function(Options options) request,
+  ) async {
+    if (token == null || token.isEmpty) {
+      return ResponseData(
+        success: false,
+        data: null,
+        message: 'Non authentifié',
+        status: 401,
+        emailNotVerified: false,
+      );
+    }
+    try {
+      final hasInternet = await _checkInternetConnection();
+      if (!hasInternet) {
+        return ResponseData(
+          success: false,
+          message:
+              'Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.',
+          data: null,
+          status: 0,
+          emailNotVerified: false,
+        );
+      }
+      final response = await request(
+        Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      return _responseFrom(response);
+    } on DioException catch (e) {
+      return ResponseData(
+        success: false,
+        data: null,
+        status: e.response?.statusCode ?? 500,
+        message: _messageFromApiBody(e.response?.data),
+        emailNotVerified: false,
+      );
+    } catch (_) {
+      return ResponseData(
+        success: false,
+        data: null,
+        status: 500,
+        message: 'Erreur inconnue',
+        emailNotVerified: false,
+      );
+    }
+  }
+
+  ResponseData _responseFrom(Response<dynamic> response) {
+    final raw = response.data;
+    final wrapped = raw is Map ? Map<String, dynamic>.from(raw) : null;
+    final payload = wrapped != null && wrapped.containsKey('data')
+        ? wrapped['data']
+        : raw;
+    final ok = response.statusCode != null && response.statusCode! < 400;
+    return ResponseData(
+      success: ok && (wrapped?['success'] != false),
+      data: payload,
+      message: wrapped?['message']?.toString() ?? '',
+      status: response.statusCode ?? 500,
+      emailNotVerified: false,
+    );
   }
 }

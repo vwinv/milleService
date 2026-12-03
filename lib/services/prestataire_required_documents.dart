@@ -65,8 +65,8 @@ bool prestataireHasAllDocuments(Iterable<PrestataireDocument> documents) {
   return kPrestataireAllDocTypeCodes.every(present.contains);
 }
 
-/// Documents requis pour quitter l'écran upload et passer en validation admin.
+/// Documents requis pour marquer l'étape activation comme faite (CNI recto + verso).
 bool prestataireHasAllRequiredDocuments(
   Iterable<PrestataireDocument> documents,
 ) =>
-    prestataireHasAllDocuments(documents);
+    prestataireHasValidationDocuments(documents);

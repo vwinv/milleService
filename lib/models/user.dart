@@ -10,6 +10,7 @@ class User {
   final email;
   final emailVerified;
   final bio;
+  final int? anneesExperience;
   final zoneIntervention;
   final statutVerification;
   final createdAt;
@@ -19,6 +20,9 @@ class User {
   final longitude;
   final statutVerificationPrestataire;
   final bool prestataireActif;
+  final bool prestataireDisponible;
+  final int points;
+  final String? codeParrainage;
 
   User({
     required this.id,
@@ -30,6 +34,7 @@ class User {
     required this.email,
     required this.emailVerified,
     required this.bio,
+    this.anneesExperience,
     required this.zoneIntervention,
     required this.statutVerification,
     required this.createdAt,
@@ -39,6 +44,9 @@ class User {
     this.longitude,
     required this.statutVerificationPrestataire,
     this.prestataireActif = false,
+    this.prestataireDisponible = true,
+    this.points = 0,
+    this.codeParrainage,
   });
   @override
   String toString() {
@@ -75,6 +83,7 @@ class User {
         email: json["email"],
         emailVerified: json["emailVerified"] ?? false,
         bio: prest?['bio'],
+        anneesExperience: User.parseAnneesExperience(prest?['anneesExperience']),
         zoneIntervention: prest?['zoneIntervention'],
         statutVerification: prest?['statutVerification'],
         createdAt: p?['createdAt'],
@@ -88,6 +97,9 @@ class User {
             : null,
         statutVerificationPrestataire: prest?['statutVerificationPrestataire'],
         prestataireActif: User.parseActif(prest?['actif']),
+        prestataireDisponible: User.parseActif(prest?['disponible'] ?? true),
+        points: User.parsePoints(p?['points']),
+        codeParrainage: json['codeParrainage']?.toString(),
       );
     }
 
@@ -102,6 +114,7 @@ class User {
       email: json["email"],
       emailVerified: json["emailVerified"] ?? false,
       bio: json["bio"],
+      anneesExperience: User.parseAnneesExperience(json["anneesExperience"]),
       zoneIntervention: json["zoneIntervention"],
       statutVerification: json["statutVerification"],
       createdAt: json["createdAt"],
@@ -111,6 +124,9 @@ class User {
       longitude: json["longitude"],
       statutVerificationPrestataire: "",
       prestataireActif: User.parseActif(json['prestataireActif']),
+      prestataireDisponible: User.parseActif(json['prestataireDisponible'] ?? true),
+      points: User.parsePoints(json['points']),
+      codeParrainage: json['codeParrainage']?.toString(),
     );
   }
 
@@ -124,6 +140,7 @@ class User {
     'email': data.email,
     'emailVerified': data.emailVerified,
     'bio': data.bio,
+    'anneesExperience': data.anneesExperience,
     'zoneIntervention': data.zoneIntervention,
     'statutVerification': data.statutVerification,
     'createdAt': data.createdAt,
@@ -133,6 +150,9 @@ class User {
     'longitude': data.longitude,
     'statutVerificationPrestataire': data.statutVerificationPrestataire,
     'prestataireActif': data.prestataireActif,
+    'prestataireDisponible': data.prestataireDisponible,
+    'points': data.points,
+    'codeParrainage': data.codeParrainage,
   };
 
   static String encode(User user) => json.encode(User.toMap(user));
@@ -142,6 +162,46 @@ class User {
 
   static bool parseActif(dynamic value) =>
       value == true || value == 1 || value == 'true' || value == '1';
+
+  static int parsePoints(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static int? parseAnneesExperience(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.round();
+    return int.tryParse(value.toString().trim());
+  }
+
+  User withLoyalty({required int points, String? codeParrainage}) {
+    return User(
+      id: id,
+      telephone: telephone,
+      prenom: prenom,
+      nom: nom,
+      avatarUrl: avatarUrl,
+      adresse: adresse,
+      email: email,
+      emailVerified: emailVerified,
+      bio: bio,
+      anneesExperience: anneesExperience,
+      zoneIntervention: zoneIntervention,
+      statutVerification: statutVerification,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      role: role,
+      latitude: latitude,
+      longitude: longitude,
+      statutVerificationPrestataire: statutVerificationPrestataire,
+      prestataireActif: prestataireActif,
+      prestataireDisponible: prestataireDisponible,
+      points: points,
+      codeParrainage: codeParrainage ?? this.codeParrainage,
+    );
+  }
 }
 
 String _collapseDuplicateNameTokens(String raw) {

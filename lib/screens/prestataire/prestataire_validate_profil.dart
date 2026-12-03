@@ -81,7 +81,7 @@ class _PrestataireValidateProfilState extends State<PrestataireValidateProfil>
   Future<void> _logout() async {
     await AppNavigation.signOut(context);
     if (!mounted) return;
-    AppNavigation.goWelcome(context);
+    AppNavigation.goAccueil(context);
   }
 
   Future<void> _checkVerificationStatus({bool initialLoad = false}) async {
@@ -286,7 +286,7 @@ class _PrestataireDocumentsRefusesState
             onPressed: () async {
               await AppNavigation.signOut(context);
               if (!context.mounted) return;
-              AppNavigation.goWelcome(context);
+              AppNavigation.goAccueil(context);
             },
           ),
         ],

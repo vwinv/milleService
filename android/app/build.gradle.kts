@@ -11,6 +11,9 @@ plugins {
 // DataStore 1.2.0 (via shared_preferences) livre libdatastore_shared_counter.so
 // compilée pour des pages de 4 Ko. 1.2.1 aligne cette bibliothèque sur 16 Ko.
 configurations.configureEach {
+    // Navigation SDK embarque déjà Maps SDK. Exclure sa copie transitive évite
+    // les classes dupliquées lorsque les cartes historiques restent actives.
+    exclude(group = "com.google.android.gms", module = "play-services-maps")
     resolutionStrategy.eachDependency {
         if (requested.group == "androidx.datastore") {
             useVersion("1.2.1")
@@ -23,7 +26,7 @@ dependencies {
   // Import the Firebase BoM
   implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
   implementation("androidx.multidex:multidex:2.0.1")
-  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
 
   // TODO: Add the dependencies for Firebase products you want to use
@@ -76,7 +79,8 @@ android {
         applicationId = "com.mille.services"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Requis par google_navigation_flutter / Navigation SDK.
+        minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName

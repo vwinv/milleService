@@ -43,10 +43,12 @@ class UserController {
     String? telephone,
     String? adresse,
     String? bio,
+    int? anneesExperience,
     String? avatarUrl,
     List<String>? serviceIds,
     double? latitude,
     double? longitude,
+    bool? disponible,
   }) async {
     // Vérifier la connexion internet
     bool hasInternet = await _checkInternetConnection();
@@ -67,10 +69,12 @@ class UserController {
       if (telephone != null) body['telephone'] = telephone.trim();
       if (adresse != null) body['adresse'] = adresse.trim();
       if (bio != null) body['bio'] = bio.trim();
+      if (anneesExperience != null) body['anneesExperience'] = anneesExperience;
       if (avatarUrl != null) body['avatarUrl'] = avatarUrl.trim();
       if (serviceIds != null) body['serviceIds'] = serviceIds;
       if (latitude != null) body['latitude'] = latitude;
       if (longitude != null) body['longitude'] = longitude;
+      if (disponible != null) body['disponible'] = disponible;
 
       final response = await dio.patch(
         '/prestataires/me',
@@ -114,6 +118,7 @@ class UserController {
     String? nom,
     String? prenom,
     String? telephone,
+    String? email,
     String? adresse,
     String? avatarUrl,
     double? latitude,
@@ -136,6 +141,7 @@ class UserController {
       if (nom != null) body['nom'] = nom.trim();
       if (prenom != null) body['prenom'] = prenom.trim();
       if (telephone != null) body['telephone'] = telephone.trim();
+      if (email != null) body['email'] = email.trim();
       if (adresse != null) body['adresse'] = adresse.trim();
       if (avatarUrl != null) body['avatarUrl'] = avatarUrl.trim();
       if (latitude != null) body['latitude'] = latitude;
@@ -261,6 +267,83 @@ class UserController {
         "status": e.response?.statusCode ?? 500,
         "message": e.response?.data?['message'] ??
             "Échec de la création du profil client",
+        "emailNotVerified": false,
+      });
+    }
+  }
+
+  Future<ResponseData> listAdresses(String token) {
+    return _adresseRequest('GET', '/auth/me/adresses', token);
+  }
+
+  Future<ResponseData> addAdresse(
+    String token, {
+    required String libelle,
+    double? latitude,
+    double? longitude,
+  }) {
+    return _adresseRequest(
+      'POST',
+      '/auth/me/adresses',
+      token,
+      body: {
+        'libelle': libelle,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+      },
+    );
+  }
+
+  Future<ResponseData> selectAdresse(String token, String id) {
+    return _adresseRequest('PATCH', '/auth/me/adresses/$id', token);
+  }
+
+  Future<ResponseData> _adresseRequest(
+    String method,
+    String path,
+    String token, {
+    Map<String, dynamic>? body,
+  }) async {
+    if (!await _checkInternetConnection()) {
+      return ResponseData(
+        success: false,
+        message:
+            "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+        data: null,
+        status: 0,
+        emailNotVerified: false,
+      );
+    }
+    try {
+      final response = await dio.request(
+        path,
+        data: body == null ? null : jsonEncode(body),
+        options: Options(
+          method: method,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer $token",
+          },
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final raw = response.data;
+      final map = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final nested = map['data'];
+      final code = response.statusCode ?? 500;
+      return ResponseData(
+        success: map['success'] == true || (code >= 200 && code < 300),
+        data: nested ?? map,
+        message: map['message']?.toString() ?? '',
+        status: code,
+        emailNotVerified: false,
+      );
+    } on DioException catch (e) {
+      return ResponseData.fromJson({
+        "success": false,
+        "data": null,
+        "status": e.response?.statusCode ?? 500,
+        "message": e.response?.data?['message'] ?? "Échec des adresses",
         "emailNotVerified": false,
       });
     }

@@ -57,17 +57,21 @@ class WalletTransactionModel {
   });
 
   factory WalletTransactionModel.fromJson(Map<String, dynamic> json) {
+    final metaRaw = json['meta'];
     return WalletTransactionModel(
-      id: json['id'] as String,
-      walletId: json['walletId'] as String,
-      type: json['type'] as String,
-      amount: (json['amount'] as num).toDouble(),
-      prestationId: json['prestationId'] as String?,
-      abonnementId: json['abonnementId'] as String?,
-      offreId: json['offreId'] as String?,
-      createdByUserId: json['createdByUserId'] as String?,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      meta: json['meta'] is Map<String, dynamic> ? json['meta'] as Map<String, dynamic> : null,
+      id: json['id']?.toString() ?? '',
+      walletId: json['walletId']?.toString() ?? '',
+      type: json['type']?.toString() ?? '',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      prestationId: json['prestationId']?.toString(),
+      abonnementId: json['abonnementId']?.toString(),
+      offreId: json['offreId']?.toString(),
+      createdByUserId: json['createdByUserId']?.toString(),
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+      meta: metaRaw is Map
+          ? Map<String, dynamic>.from(metaRaw)
+          : null,
     );
   }
 }

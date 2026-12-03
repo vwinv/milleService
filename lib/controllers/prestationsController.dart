@@ -79,11 +79,14 @@ class PrestationsController {
     required String token,
     required String prestataireId,
     required String prestataireServiceId,
+    List<String> offrePrestationIds = const [],
     String? typeDeTache,
     String? description,
     String? imageUrl,
     double? budget,
     String? adresse,
+    double? latitude,
+    double? longitude,
     String? codePostal,
     String? ville,
     String? noteParticulier,
@@ -105,11 +108,15 @@ class PrestationsController {
         data: {
           'prestataireId': prestataireId,
           'prestataireServiceId': prestataireServiceId,
+          if (offrePrestationIds.isNotEmpty)
+            'offrePrestationIds': offrePrestationIds,
           if (typeDeTache != null && typeDeTache.isNotEmpty) 'typeDeTache': typeDeTache,
           if (description != null && description.isNotEmpty) 'description': description,
           if (imageUrl != null && imageUrl.isNotEmpty) 'imageUrl': imageUrl,
           if (budget != null) 'budget': budget,
           if (adresse != null && adresse.isNotEmpty) 'adresse': adresse,
+          if (latitude != null) 'latitude': latitude,
+          if (longitude != null) 'longitude': longitude,
           if (codePostal != null && codePostal.isNotEmpty) 'codePostal': codePostal,
           if (ville != null && ville.isNotEmpty) 'ville': ville,
           if (noteParticulier != null && noteParticulier.isNotEmpty)
@@ -603,6 +610,182 @@ class PrestationsController {
         'status': 500,
         'message': 'Erreur inconnue',
         'emailNotVerified': false,
+      }      );
+    }
+  }
+
+  Future<void> releasePointReservation({
+    required String token,
+    required String prestationId,
+  }) async {
+    try {
+      await dio.post(
+        '/prestations/$prestationId/paiement/points/annuler',
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Prépare un paiement carte Stripe. POST …/paiement/stripe/init
+  Future<ResponseData> initStripePaiement(
+    String token,
+    String prestationId, {
+    int points = 0,
+    String? currency,
+  }) async {
+    try {
+      final hasInternet = await _checkInternetConnection();
+      if (!hasInternet) {
+        return ResponseData(
+          success: false,
+          message: _noInternetMessage,
+          data: null,
+          status: 0,
+          emailNotVerified: false,
+        );
+      }
+      _paiementLog(
+        'stripe-init → POST /prestations/$prestationId/paiement/stripe/init',
+      );
+      final cur = currency?.trim().toLowerCase();
+      final response = await dio.post(
+        '/prestations/$prestationId/paiement/stripe/init',
+        data: {
+          'points': points,
+          if (cur != null && cur.isNotEmpty) 'currency': cur,
+        },
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final raw = response.data;
+      final data = raw is Map && raw['data'] != null
+          ? raw['data']
+          : raw is Map
+              ? raw
+              : null;
+      final ok = response.statusCode == 200 || response.statusCode == 201;
+      _paiementLog(
+        'stripe-init ← status=${response.statusCode} success=$ok '
+        'hasClientSecret=${data is Map && data['clientSecret'] != null}',
+      );
+      return ResponseData.fromJson({
+        'success': ok,
+        'data': data,
+        'message': raw is Map ? (raw['message'] ?? '') : '',
+        'status': response.statusCode,
+        'emailNotVerified': false,
+      });
+    } on DioException catch (e) {
+      if (e.response != null) {
+        return ResponseData.fromJson({
+          'success': false,
+          'data': null,
+          'status': e.response!.statusCode,
+          'message': e.response?.data is Map
+              ? (e.response!.data['message'] ?? 'Erreur serveur')
+              : 'Erreur serveur',
+          'emailNotVerified': false,
+        });
+      }
+      return ResponseData.fromJson({
+        'success': false,
+        'data': null,
+        'status': 500,
+        'message': _dioNetworkMessage(e),
+        'emailNotVerified': false,
+      });
+    } catch (_) {
+      return ResponseData.fromJson({
+        'success': false,
+        'data': null,
+        'status': 500,
+        'message': 'Erreur inconnue',
+        'emailNotVerified': false,
+      });
+    }
+  }
+
+  /// Confirme le PaymentIntent Stripe. GET …/paiement/stripe/status
+  Future<ResponseData> checkStripePaymentStatus({
+    required String token,
+    required String prestationId,
+    required String paymentIntentId,
+  }) async {
+    try {
+      final hasInternet = await _checkInternetConnection();
+      if (!hasInternet) {
+        return ResponseData(
+          success: false,
+          message: _noInternetMessage,
+          data: null,
+          status: 0,
+          emailNotVerified: false,
+        );
+      }
+      final response = await dio.get(
+        '/prestations/$prestationId/paiement/stripe/status',
+        queryParameters: {'paymentIntentId': paymentIntentId},
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final raw = response.data;
+      Map<String, dynamic>? map;
+      if (raw is Map) {
+        map = Map<String, dynamic>.from(raw);
+      }
+      final inner = map != null && map['data'] != null && map['data'] is Map
+          ? Map<String, dynamic>.from(map['data'] as Map)
+          : map;
+      final ok = response.statusCode == 200;
+      final paid = inner?['paid'] == true;
+      _paiementLog(
+        'stripe-status ← status=${response.statusCode} paid=$paid',
+      );
+      return ResponseData(
+        success: ok,
+        data: inner,
+        status: response.statusCode,
+        message: map != null ? (map['message']?.toString() ?? '') : '',
+        emailNotVerified: false,
+      );
+    } on DioException catch (e) {
+      if (e.response != null) {
+        return ResponseData.fromJson({
+          'success': false,
+          'data': null,
+          'status': e.response!.statusCode,
+          'message': e.response?.data is Map
+              ? (e.response!.data['message'] ?? 'Erreur serveur')
+              : 'Erreur serveur',
+          'emailNotVerified': false,
+        });
+      }
+      return ResponseData.fromJson({
+        'success': false,
+        'data': null,
+        'status': 500,
+        'message': _dioNetworkMessage(e),
+        'emailNotVerified': false,
+      });
+    } catch (_) {
+      return ResponseData.fromJson({
+        'success': false,
+        'data': null,
+        'status': 500,
+        'message': 'Erreur inconnue',
+        'emailNotVerified': false,
       });
     }
   }
@@ -610,8 +793,9 @@ class PrestationsController {
   /// Prépare un paiement PayDunya pour une prestation terminée. POST …/paiement/paydunya/init
   Future<ResponseData> initPaydunyaPaiement(
     String token,
-    String prestationId,
-  ) async {
+    String prestationId, {
+    int points = 0,
+  }) async {
     try {
       final hasInternet = await _checkInternetConnection();
       if (!hasInternet) {
@@ -629,6 +813,7 @@ class PrestationsController {
       );
       final response = await dio.post(
         '/prestations/$prestationId/paiement/paydunya/init',
+        data: {'points': points},
         options: Options(
           headers: {
             'Content-Type': 'application/json',
@@ -775,6 +960,7 @@ class PrestationsController {
     String prestationId, {
     required int note,
     String? commentaire,
+    bool anonyme = false,
   }) async {
     try {
       final hasInternet = await _checkInternetConnection();
@@ -792,6 +978,7 @@ class PrestationsController {
         '/prestations/$prestationId/avis',
         data: {
           'note': note,
+          'anonyme': anonyme,
           if (commentaire != null && commentaire.trim().isNotEmpty)
             'commentaire': commentaire.trim(),
         },

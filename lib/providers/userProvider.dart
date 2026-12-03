@@ -63,6 +63,10 @@ class UserProvider extends ChangeNotifier {
   bool get isPrestataireActif =>
       isPrestataire && (_user?.prestataireActif == true);
 
+  /// Reçoit des demandes (`prestataires.disponible`).
+  bool get isPrestataireDisponible =>
+      isPrestataire && (_user?.prestataireDisponible != false);
+
   bool get isAuthenticated => _token != null;
 
   bool _isLoading = false;
@@ -157,6 +161,7 @@ class UserProvider extends ChangeNotifier {
             statutVerificationPrestataire: u.statutVerificationPrestataire,
             prestataireActif:
                 actifRaw != null ? User.parseActif(actifRaw) : u.prestataireActif,
+          prestataireDisponible: u.prestataireDisponible,
           );
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString("user", User.encode(_user!));
@@ -221,6 +226,7 @@ class UserProvider extends ChangeNotifier {
     String password, {
     List<Map<String, String>>? documents,
     List<String>? serviceIds,
+    String? codeParrain,
     bool manageLoading = true,
   }) async {
     if (manageLoading) setLoading(true);
@@ -230,6 +236,7 @@ class UserProvider extends ChangeNotifier {
         password,
         documents: documents,
         serviceIds: serviceIds,
+        codeParrain: codeParrain,
       );
       print("data: ${data.data}");
       if (data.success == true) {
@@ -259,6 +266,29 @@ class UserProvider extends ChangeNotifier {
     } finally {
       if (manageLoading) setLoading(false);
     }
+  }
+
+  Future<void> refreshLoyalty() async {
+    final token = _token;
+    final current = _user;
+    if (token == null || token.isEmpty || current == null) return;
+    final data = await authcontroller.getLoyalty(token);
+    if (data.success != true || data.data is! Map) return;
+    var map = Map<String, dynamic>.from(data.data as Map);
+    final nested = map['data'];
+    if (map['codeParrainage'] == null && nested is Map) {
+      map = Map<String, dynamic>.from(nested);
+    }
+    final code = map['codeParrainage']?.toString().trim();
+    _user = current.withLoyalty(
+      points: map.containsKey('points')
+          ? User.parsePoints(map['points'])
+          : current.points,
+      codeParrainage: (code == null || code.isEmpty) ? null : code,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user', User.encode(_user!));
+    notifyListeners();
   }
 
   Future<ResponseData> forgotPassword({
@@ -385,6 +415,7 @@ class UserProvider extends ChangeNotifier {
         longitude: u.longitude,
             statutVerificationPrestataire: u.statutVerificationPrestataire,
             prestataireActif: u.prestataireActif,
+          prestataireDisponible: u.prestataireDisponible,
           );
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString("user", User.encode(_user!));
@@ -659,6 +690,7 @@ class UserProvider extends ChangeNotifier {
         longitude: lng,
         statutVerificationPrestataire: u.statutVerificationPrestataire,
         prestataireActif: u.prestataireActif,
+      prestataireDisponible: u.prestataireDisponible,
       );
       // Pas de notifyListeners : UserProvider est dans refreshListenable du
       // GoRouter ; un rebuild perdrait state.extra (écran « Prestation introuvable »).
@@ -691,6 +723,96 @@ class UserProvider extends ChangeNotifier {
     return data;
   }
 
+  /// Met à jour localement la disponibilité sans appel API.
+  void applyLocalPrestataireDisponible(bool disponible) {
+    final u = _user;
+    if (u == null || u.prestataireDisponible == disponible) return;
+    _user = User(
+      id: u.id,
+      telephone: u.telephone,
+      prenom: u.prenom,
+      nom: u.nom,
+      avatarUrl: u.avatarUrl,
+      adresse: u.adresse,
+      email: u.email,
+      emailVerified: u.emailVerified,
+      bio: u.bio,
+      zoneIntervention: u.zoneIntervention,
+      statutVerification: u.statutVerification,
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt,
+      role: u.role,
+      latitude: u.latitude,
+      longitude: u.longitude,
+      statutVerificationPrestataire: u.statutVerificationPrestataire,
+      prestataireActif: u.prestataireActif,
+      prestataireDisponible: disponible,
+      points: u.points,
+      codeParrainage: u.codeParrainage,
+    );
+    notifyListeners();
+    unawaited(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('user', User.encode(_user!));
+    }());
+  }
+
+  /// Bascule la disponibilité (recevoir ou non les demandes).
+  Future<ResponseData> setPrestataireDisponible(bool disponible) async {
+    if (_token == null) {
+      return ResponseData(
+        success: false,
+        message: "Utilisateur non authentifié",
+        data: null,
+        status: 401,
+        emailNotVerified: false,
+      );
+    }
+    var data = await userController.updatePrestataireMe(
+      token: _token!,
+      disponible: disponible,
+    );
+    if (data.status == 401) {
+      await refreshToken();
+      if (_token != null) {
+        data = await userController.updatePrestataireMe(
+          token: _token!,
+          disponible: disponible,
+        );
+      }
+    }
+    if (data.success == true && _user != null) {
+      final u = _user!;
+      _user = User(
+        id: u.id,
+        telephone: u.telephone,
+        prenom: u.prenom,
+        nom: u.nom,
+        avatarUrl: u.avatarUrl,
+        adresse: u.adresse,
+        email: u.email,
+        emailVerified: u.emailVerified,
+        bio: u.bio,
+        zoneIntervention: u.zoneIntervention,
+        statutVerification: u.statutVerification,
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
+        role: u.role,
+        latitude: u.latitude,
+        longitude: u.longitude,
+        statutVerificationPrestataire: u.statutVerificationPrestataire,
+        prestataireActif: u.prestataireActif,
+        prestataireDisponible: disponible,
+        points: u.points,
+        codeParrainage: u.codeParrainage,
+      );
+      notifyListeners();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString("user", User.encode(_user!));
+    }
+    return data;
+  }
+
   /// Met à jour les informations du profil prestataire connecté
   /// (nom entreprise, téléphone, adresse texte, bio).
   Future<ResponseData> updatePrestataireInfos({
@@ -698,6 +820,7 @@ class UserProvider extends ChangeNotifier {
     String? telephone,
     String? adresse,
     String? bio,
+    int? anneesExperience,
     List<String>? serviceIds,
     double? latitude,
     double? longitude,
@@ -720,6 +843,7 @@ class UserProvider extends ChangeNotifier {
         telephone: telephone,
         adresse: adresse,
         bio: bio,
+        anneesExperience: anneesExperience,
         serviceIds: serviceIds,
         latitude: latitude,
         longitude: longitude,
@@ -733,6 +857,7 @@ class UserProvider extends ChangeNotifier {
             telephone: telephone,
             adresse: adresse,
             bio: bio,
+            anneesExperience: anneesExperience,
             serviceIds: serviceIds,
             latitude: latitude,
             longitude: longitude,
@@ -752,6 +877,7 @@ class UserProvider extends ChangeNotifier {
           email: u.email,
           emailVerified: u.emailVerified,
           bio: bio ?? u.bio,
+          anneesExperience: anneesExperience ?? u.anneesExperience,
           zoneIntervention: u.zoneIntervention,
           statutVerification: u.statutVerification,
           createdAt: u.createdAt,
@@ -759,9 +885,12 @@ class UserProvider extends ChangeNotifier {
           role: u.role,
           latitude: latitude ?? u.latitude,
           longitude: longitude ?? u.longitude,
-            statutVerificationPrestataire: u.statutVerificationPrestataire,
-            prestataireActif: u.prestataireActif,
-          );
+          statutVerificationPrestataire: u.statutVerificationPrestataire,
+          prestataireActif: u.prestataireActif,
+          prestataireDisponible: u.prestataireDisponible,
+          points: u.points,
+          codeParrainage: u.codeParrainage,
+        );
         notifyListeners();
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString("user", User.encode(_user!));
@@ -773,12 +902,48 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> syncSavedAddress({
+    required String adresse,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final current = _user;
+    if (current == null) return;
+    _user = User(
+      id: current.id,
+      telephone: current.telephone,
+      prenom: current.prenom,
+      nom: current.nom,
+      avatarUrl: current.avatarUrl,
+      adresse: adresse,
+      email: current.email,
+      emailVerified: current.emailVerified,
+      bio: current.bio,
+      zoneIntervention: current.zoneIntervention,
+      statutVerification: current.statutVerification,
+      createdAt: current.createdAt,
+      updatedAt: current.updatedAt,
+      role: current.role,
+      latitude: latitude ?? current.latitude,
+      longitude: longitude ?? current.longitude,
+      statutVerificationPrestataire: current.statutVerificationPrestataire,
+      prestataireActif: current.prestataireActif,
+      prestataireDisponible: current.prestataireDisponible,
+      points: current.points,
+      codeParrainage: current.codeParrainage,
+    );
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString("user", User.encode(_user!));
+  }
+
   /// Met à jour les informations du profil particulier connecté
   /// (nom, prénom, téléphone, adresse texte).
   Future<ResponseData> updateParticulierInfos({
     String? nom,
     String? prenom,
     String? telephone,
+    String? email,
     String? adresse,
     double? latitude,
     double? longitude,
@@ -800,6 +965,7 @@ class UserProvider extends ChangeNotifier {
         nom: nom,
         prenom: prenom,
         telephone: telephone,
+        email: email,
         adresse: adresse,
         latitude: latitude,
         longitude: longitude,
@@ -812,6 +978,7 @@ class UserProvider extends ChangeNotifier {
             nom: nom,
             prenom: prenom,
             telephone: telephone,
+            email: email,
             adresse: adresse,
             latitude: latitude,
             longitude: longitude,
@@ -828,7 +995,7 @@ class UserProvider extends ChangeNotifier {
           nom: nom ?? u.nom,
           avatarUrl: u.avatarUrl,
           adresse: adresse ?? u.adresse,
-          email: u.email,
+          email: email ?? u.email,
           emailVerified: u.emailVerified,
           bio: u.bio,
           zoneIntervention: u.zoneIntervention,
@@ -838,9 +1005,12 @@ class UserProvider extends ChangeNotifier {
           role: u.role,
           latitude: latitude ?? u.latitude,
           longitude: longitude ?? u.longitude,
-            statutVerificationPrestataire: u.statutVerificationPrestataire,
-            prestataireActif: u.prestataireActif,
-          );
+          statutVerificationPrestataire: u.statutVerificationPrestataire,
+          prestataireActif: u.prestataireActif,
+          prestataireDisponible: u.prestataireDisponible,
+          points: u.points,
+          codeParrainage: u.codeParrainage,
+        );
         notifyListeners();
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString("user", User.encode(_user!));

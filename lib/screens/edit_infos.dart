@@ -44,6 +44,7 @@ class _EditInfosState extends State<EditInfos> {
   late TextEditingController _cniController;
   late TextEditingController _casierController;
   late TextEditingController _telephoneController;
+  late TextEditingController _emailController;
   late TextEditingController _adresseController;
 
   // Services sélectionnés (prestataire)
@@ -59,6 +60,7 @@ class _EditInfosState extends State<EditInfos> {
     _cniController = TextEditingController();
     _casierController = TextEditingController();
     _telephoneController = TextEditingController();
+    _emailController = TextEditingController();
     _adresseController = TextEditingController();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -67,7 +69,10 @@ class _EditInfosState extends State<EditInfos> {
         nameController.text = (user.nom ?? '').toString();
         prenomController.text = (user.prenom ?? '').toString();
         _bioController.text = (user.bio ?? '').toString();
-        _telephoneController.text = (user.telephone ?? '').toString();
+        _telephoneController.text = _displayPhone(
+          (user.telephone ?? '').toString(),
+        );
+        _emailController.text = (user.email ?? '').toString();
         _adresseController.text = (user.adresse ?? '').toString();
       }
       if ((user?.role ?? '') == 'PRESTATAIRE') {
@@ -97,6 +102,7 @@ class _EditInfosState extends State<EditInfos> {
     _cniController.dispose();
     _casierController.dispose();
     _telephoneController.dispose();
+    _emailController.dispose();
     _adresseController.dispose();
     super.dispose();
   }
@@ -108,6 +114,9 @@ class _EditInfosState extends State<EditInfos> {
     final prestatairesProvider = context.watch<PrestatairesProvider>();
     final user = userProvider.user;
     final avatarUrl = userProvider.avatarUrlForDisplay;
+    if ((user?.role ?? '') != 'PRESTATAIRE') {
+      return _buildClient(user, avatarUrl);
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -562,10 +571,313 @@ class _EditInfosState extends State<EditInfos> {
     );
   }
 
+  Widget _buildClient(dynamic user, String? avatarUrl) {
+    const navy = Color(0xFF020B51);
+    const bg = Color(0xFFF5F6FB);
+    const gold = Color(0xFFFFC83A);
+    final name = '${prenomController.text} ${nameController.text}'.trim();
+    final photo = avatarUrl?.trim() ?? '';
+    final bottom = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: SafeArea(
+        child: KeyboardDismissScrollView(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + bottom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Material(
+                    color: const Color(0xFFEDEFF5),
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      onTap: () => AppNavigation.pop(context),
+                      borderRadius: BorderRadius.circular(14),
+                      child: const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(Icons.chevron_left, color: navy, size: 28),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'account_personal'.tr(),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: navy,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 40),
+                ],
+              ),
+              const SizedBox(height: 22),
+              Center(
+                child: GestureDetector(
+                  onTap: _isUploadingAvatar ? null : _changeProfilePhoto,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 96,
+                        height: 96,
+                        decoration: const BoxDecoration(
+                          color: navy,
+                          shape: BoxShape.circle,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.center,
+                        child: photo.isNotEmpty
+                            ? AppNetworkImage(
+                                url: photo,
+                                width: 96,
+                                height: 96,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _initials(name),
+                              )
+                            : _initials(name),
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: gold,
+                            shape: BoxShape.circle,
+                          ),
+                          child: _isUploadingAvatar
+                              ? const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: navy,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.photo_camera,
+                                  color: navy,
+                                  size: 16,
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: TextButton(
+                  onPressed: _isUploadingAvatar ? null : _changeProfilePhoto,
+                  child: Text(
+                    'edit_add_photo'.tr(),
+                    style: const TextStyle(
+                      color: Color(0xFF3D5AFE),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              _field(
+                label: 'edit_first_name'.tr(),
+                controller: prenomController,
+                hint: 'edit_first_name'.tr(),
+              ),
+              _field(
+                label: 'edit_last_name'.tr(),
+                controller: nameController,
+                hint: 'edit_last_name'.tr(),
+              ),
+              _field(
+                label: 'edit_phone'.tr(),
+                controller: _telephoneController,
+                hint: '+221',
+                keyboard: TextInputType.phone,
+              ),
+              _field(
+                label: 'edit_email'.tr(),
+                controller: _emailController,
+                hint: 'edit_email_hint'.tr(),
+                keyboard: TextInputType.emailAddress,
+              ),
+              Text(
+                'edit_address'.tr(),
+                style: const TextStyle(
+                  color: navy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AddressAutocompleteField(
+                controller: _adresseController,
+                borderColor: Colors.transparent,
+                fillColor: Colors.white,
+                label: '',
+                labelStyle: const TextStyle(),
+                placeholder: 'edit_address'.tr(),
+                textfieldStyle: const TextStyle(
+                  color: navy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+                placeholderStyle: const TextStyle(
+                  color: Color(0xFFB0B4C4),
+                  fontSize: 15,
+                ),
+                height: 52,
+                width: double.infinity,
+                inset: false,
+                radius: 14,
+                biasLat: user?.latitude is num
+                    ? (user!.latitude as num).toDouble()
+                    : null,
+                biasLng: user?.longitude is num
+                    ? (user!.longitude as num).toDouble()
+                    : null,
+                onSelectionChanged: (selection) {
+                  _addressSelection = selection;
+                },
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                height: 54,
+                child: FilledButton(
+                  onPressed: _isSavingInfos ? null : _saveInfos,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: navy,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: navy.withValues(alpha: 0.7),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: _isSavingInfos
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          'edit_save'.tr(),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _initials(String name) {
+    final parts = name
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    final letters = parts.isEmpty
+        ? '?'
+        : (parts.length == 1
+                  ? parts.first.substring(0, 1)
+                  : '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}')
+              .toUpperCase();
+    return Text(
+      letters,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 28,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+  }
+
+  Widget _field({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    TextInputType keyboard = TextInputType.text,
+  }) {
+    const navy = Color(0xFF020B51);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: navy,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: controller,
+            keyboardType: keyboard,
+            style: const TextStyle(
+              color: navy,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(
+                color: Color(0xFFB0B4C4),
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: navy, width: 1.2),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _saveInfos() async {
     final userProvider = context.read<UserProvider>();
     final user = userProvider.user;
     if (user == null) return;
+
+    final email = _emailController.text.trim();
+    if ((user.role ?? '') != 'PRESTATAIRE' &&
+        email.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      Utilities().showMesage(context, 'error', 'edit_email_invalid'.tr());
+      return;
+    }
 
     final adresse = _adresseController.text.trim();
     double? latitude;
@@ -613,6 +925,7 @@ class _EditInfosState extends State<EditInfos> {
           telephone: _telephoneController.text.trim().isEmpty
               ? null
               : _telephoneController.text.trim(),
+          email: email.isEmpty ? null : email,
           adresse: adresse.isEmpty ? null : adresse,
           latitude: latitude,
           longitude: longitude,
@@ -706,6 +1019,19 @@ class _EditInfosState extends State<EditInfos> {
         ],
       ),
     );
+  }
+
+  String _displayPhone(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    var digits = trimmed.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('00221')) {
+      digits = digits.substring(5);
+    } else if (digits.startsWith('221') && digits.length > 9) {
+      digits = digits.substring(3);
+    }
+    if (digits.length != 9) return trimmed;
+    return '+221 ${digits.substring(0, 2)} ${digits.substring(2, 5)} ${digits.substring(5, 7)} ${digits.substring(7)}';
   }
 
   Future<void> _changeProfilePhoto() async {

@@ -8,11 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/providers/prestatairesProvider.dart';
 import 'package:milleservices/providers/prestationsProvider.dart';
-import 'package:milleservices/providers/home_content_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:milleservices/providers/auth_resume_provider.dart';
 import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/app/app_root.dart';
+import 'package:milleservices/services/app_currency.dart';
+import 'package:milleservices/services/app_locale.dart';
 import 'package:milleservices/services/fcm_background_handler.dart';
 import 'package:milleservices/services/fcm_debug_log.dart';
 
@@ -27,12 +28,14 @@ Future<void> main() async {
   }());
   FlutterForegroundTask.initCommunicationPort();
   await EasyLocalization.ensureInitialized();
+  await AppCurrency.load();
 
   final prefs = await SharedPreferences.getInstance();
   final savedCode = prefs.getString(kAppSelectedLocalePrefKey);
-  final Locale? easyStartLocale = (savedCode != null && savedCode.isNotEmpty)
-      ? Locale(savedCode)
-      : null;
+  final Locale? easyStartLocale =
+      (savedCode != null && isSupportedAppLanguage(savedCode))
+          ? Locale(savedCode)
+          : null;
 
   try {
     await Firebase.initializeApp();
@@ -55,7 +58,7 @@ Future<void> main() async {
 /// Arbre racine (providers + localisation). Réutilisé par les tests widget.
 Widget buildMilleServicesApp({required Widget child, Locale? startLocale}) {
   return EasyLocalization(
-    supportedLocales: const [Locale('fr'), Locale('en')],
+    supportedLocales: supportedAppLocales,
     path: 'assets/langues',
     fallbackLocale: const Locale('fr'),
     useOnlyLangCode: true,
@@ -68,7 +71,6 @@ Widget buildMilleServicesApp({required Widget child, Locale? startLocale}) {
         ChangeNotifierProvider(create: (_) => UserProvider()),
         ChangeNotifierProvider(create: (_) => PrestatairesProvider()),
         ChangeNotifierProvider(create: (_) => PrestationsProvider()),
-        ChangeNotifierProvider(create: (_) => HomeContentProvider()),
       ],
       child: child,
     ),

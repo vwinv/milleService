@@ -2,14 +2,16 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:milleservices/controllers/authController.dart';
+import 'package:milleservices/controllers/geocodingController.dart';
 import 'package:milleservices/controllers/prestationsController.dart';
 import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/models/prestataire.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/services/address_line_helper.dart';
-import 'package:milleservices/services/device_location_service.dart';
+import 'package:milleservices/services/app_currency.dart';
 import 'package:milleservices/services/image_helper.dart';
+import 'package:milleservices/services/location_permission_gate.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/app_network_image.dart';
@@ -24,6 +26,9 @@ class ConfirmPrestation extends StatefulWidget {
   final String? prestataireServiceId;
   final String? serviceLibelle;
   final String? adresseParticulier;
+  final double? latitude;
+  final double? longitude;
+  final List<String> offrePrestationIds;
 
   const ConfirmPrestation({
     super.key,
@@ -31,6 +36,9 @@ class ConfirmPrestation extends StatefulWidget {
     this.prestataireServiceId,
     this.serviceLibelle,
     this.adresseParticulier,
+    this.latitude,
+    this.longitude,
+    this.offrePrestationIds = const [],
   });
 
   @override
@@ -48,12 +56,19 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
   bool _uploadingDemandeImage = false;
   bool _locatingAddress = false;
   PrestataireServiceItem? _selectedService;
+  final Set<String> _selectedOffreIds = {};
+
   /// URL Cloudinary après upload — facultatif, uniquement pour illustrer la demande du particulier.
   String? _demandeImageUrl;
+  double? _interventionLat;
+  double? _interventionLng;
+  AddressSelection? _addressSelection;
 
   @override
   void initState() {
     super.initState();
+    _interventionLat = widget.latitude;
+    _interventionLng = widget.longitude;
     final preselectedId = widget.prestataireServiceId?.trim();
     final hasPreselected = preselectedId != null && preselectedId.isNotEmpty;
     if (hasPreselected) {
@@ -66,13 +81,30 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
     } else if (widget.prestataire.services.length == 1) {
       _selectedService = widget.prestataire.services.first;
     }
+    final known = _selectedService?.prestations
+        .map((offre) => offre.id)
+        .toSet();
+    if (known != null) {
+      _selectedOffreIds.addAll(widget.offrePrestationIds.where(known.contains));
+    }
 
     final adresse = widget.adresseParticulier?.toString().trim();
     if (adresse != null && adresse.isNotEmpty) {
       _adresseController.text = adresse;
+      if (_interventionLat != null && _interventionLng != null) {
+        _addressSelection = AddressSelection(
+          displayName: adresse,
+          lat: _interventionLat,
+          lng: _interventionLng,
+        );
+      }
     } else {
-      final profile =
-          context.read<UserProvider>().user?.adresse?.toString().trim();
+      final profile = context
+          .read<UserProvider>()
+          .user
+          ?.adresse
+          ?.toString()
+          .trim();
       if (profile != null && profile.isNotEmpty) {
         _adresseController.text = profile;
       }
@@ -90,10 +122,27 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
     if (!_formKey.currentState!.validate()) return;
     final resolvedServiceId = _resolvedPrestataireServiceId();
     if (resolvedServiceId == null || resolvedServiceId.isEmpty) {
+      Utilities().showMesage(context, 'error', 'Veuillez choisir un service.');
+      return;
+    }
+    final offres =
+        _selectedService?.prestations ?? const <OffrePrestationItem>[];
+    final selected = offres
+        .where((offre) => _selectedOffreIds.contains(offre.id))
+        .toList();
+    if (offres.isNotEmpty && selected.isEmpty) {
       Utilities().showMesage(
         context,
         'error',
-        'Veuillez choisir un service.',
+        'Sélectionnez au moins une prestation.',
+      );
+      return;
+    }
+    if (selected.any((offre) => offre.prix == null || offre.prix! <= 0)) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Chaque prestation sélectionnée doit avoir un prix.',
       );
       return;
     }
@@ -102,48 +151,46 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
       if (mounted) {
-        Utilities().showMesage(
-          context,
-          'error',
-          'confirm_need_login'.tr(),
-        );
+        Utilities().showMesage(context, 'error', 'confirm_need_login'.tr());
       }
       return;
     }
 
     setState(() => _isSubmitting = true);
 
-    var result = await _prestationsController.createPrestation(
-      token: token,
-      prestataireId: widget.prestataire.id,
-      prestataireServiceId: resolvedServiceId,
-      typeDeTache: _typeDeTacheForApi,
-      description: _descriptionController.text.trim().isEmpty
-          ? null
-          : _descriptionController.text.trim(),
-      imageUrl: _demandeImageUrl,
-      adresse: _adresseController.text.trim().isEmpty
-          ? null
-          : _adresseController.text.trim(),
+    final adresseText = _adresseController.text.trim();
+    final resolvedCoords = await GeocodingController().resolveCoordinates(
+      address: adresseText,
+      selection: _addressSelection,
     );
+    if (!mounted) return;
+    final lat = resolvedCoords?.lat ?? _interventionLat;
+    final lng = resolvedCoords?.lng ?? _interventionLng;
+
+    Future<dynamic> create(String authToken) {
+      return _prestationsController.createPrestation(
+        token: authToken,
+        prestataireId: widget.prestataire.id,
+        prestataireServiceId: resolvedServiceId,
+        offrePrestationIds: _selectedOffreIds.toList(),
+        typeDeTache: _typeDeTacheForApi,
+        description: _descriptionController.text.trim().isEmpty
+            ? null
+            : _descriptionController.text.trim(),
+        imageUrl: _demandeImageUrl,
+        adresse: adresseText.isEmpty ? null : adresseText,
+        latitude: lat,
+        longitude: lng,
+      );
+    }
+
+    var result = await create(token);
 
     if (result.status == 401 && mounted) {
       await userProvider.refreshToken();
       final newToken = userProvider.token;
       if (newToken != null && mounted) {
-        result = await _prestationsController.createPrestation(
-          token: newToken,
-          prestataireId: widget.prestataire.id,
-          prestataireServiceId: resolvedServiceId,
-          typeDeTache: _typeDeTacheForApi,
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text.trim(),
-          imageUrl: _demandeImageUrl,
-          adresse: _adresseController.text.trim().isEmpty
-              ? null
-              : _adresseController.text.trim(),
-        );
+        result = await create(newToken);
       }
     }
 
@@ -159,8 +206,8 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
         msg != null && msg.isNotEmpty
             ? msg
             : isDuplicate
-                ? 'confirm_duplicate_prestation'.tr()
-                : 'confirm_create_failed'.tr(),
+            ? 'confirm_duplicate_prestation'.tr()
+            : 'confirm_create_failed'.tr(),
       );
       return;
     }
@@ -183,16 +230,27 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
     return null;
   }
 
-  /// Libellé de la tâche envoyé à l’API (aligné sur le service catalogue choisi).
+  /// Libellé envoyé à l’API : prestations cochées, sinon le service choisi.
   String? get _typeDeTacheForApi {
+    final selected =
+        (_selectedService?.prestations ?? const <OffrePrestationItem>[])
+            .where((offre) => _selectedOffreIds.contains(offre.id))
+            .map((offre) => offre.libelle.trim())
+            .where((label) => label.isNotEmpty)
+            .toList();
+    if (selected.isNotEmpty) return selected.join(', ');
     final lib = _selectedService?.libelle.trim();
     return (lib == null || lib.isEmpty) ? null : lib;
   }
 
-  String _serviceLabel(PrestataireServiceItem s) {
-    final tarif = s.tarifHoraire;
-    if (tarif == null || tarif <= 0) return s.libelle;
-    return '${s.libelle} - ${tarif.toStringAsFixed(0)} FCFA/h';
+  String _serviceLabel(PrestataireServiceItem s) => s.libelle;
+
+  double get _selectedPrestationsTotal {
+    final offres =
+        _selectedService?.prestations ?? const <OffrePrestationItem>[];
+    return offres
+        .where((offre) => _selectedOffreIds.contains(offre.id))
+        .fold<double>(0, (sum, offre) => sum + (offre.prix ?? 0));
   }
 
   String _filenameFromXFile(XFile file) {
@@ -200,14 +258,19 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
     if (name.isNotEmpty) return name;
     final path = file.path.replaceAll('\\', '/');
     final i = path.lastIndexOf('/');
-    return i >= 0 && i < path.length - 1 ? path.substring(i + 1) : 'demande.jpg';
+    return i >= 0 && i < path.length - 1
+        ? path.substring(i + 1)
+        : 'demande.jpg';
   }
 
   Future<void> _useCurrentLocationForAddress() async {
     if (_locatingAddress) return;
     setState(() => _locatingAddress = true);
     try {
-      final latLng = await DeviceLocationService.getCurrentLatLngOrNull();
+      final latLng = await LocationPermissionGate.getCurrentLatLng(
+        context: context,
+        role: AppLocationRole.particulier,
+      );
       if (!mounted) return;
       if (latLng == null) {
         Utilities().showMesage(
@@ -228,6 +291,13 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
         return;
       }
       _adresseController.text = line;
+      _interventionLat = latLng.latitude;
+      _interventionLng = latLng.longitude;
+      _addressSelection = AddressSelection(
+        displayName: line,
+        lat: latLng.latitude,
+        lng: latLng.longitude,
+      );
     } finally {
       if (mounted) setState(() => _locatingAddress = false);
     }
@@ -341,16 +411,81 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
                       return null;
                     },
                     onChanged: (value) {
-                      setState(() => _selectedService = value);
+                      setState(() {
+                        _selectedService = value;
+                        _selectedOffreIds.clear();
+                        final known = value?.prestations
+                            .map((offre) => offre.id)
+                            .toSet();
+                        if (known != null) {
+                          _selectedOffreIds.addAll(
+                            widget.offrePrestationIds.where(known.contains),
+                          );
+                        }
+                      });
                     },
                   ),
                 ),
+              if (_selectedService != null &&
+                  _selectedService!.prestations.isNotEmpty) ...[
+                SizedBox(height: SizeConfig.blockSizeVertical * 2),
+                _label('Prestations'),
+                SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
+                ..._selectedService!.prestations.map((offre) {
+                  final price = offre.prix;
+                  final hasPrice = price != null && price > 0;
+                  final subtitle = [
+                    if (offre.description != null &&
+                        offre.description!.trim().isNotEmpty)
+                      offre.description!.trim(),
+                    if (hasPrice)
+                      AppCurrency.formatFromXof(price)
+                    else
+                      'Prix non défini',
+                  ].join(' · ');
+                  final locked = widget.offrePrestationIds.contains(offre.id);
+                  return CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: hasPrice && _selectedOffreIds.contains(offre.id),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(offre.libelle),
+                    subtitle: Text(subtitle),
+                    onChanged: hasPrice
+                        ? (checked) {
+                            if (locked && checked != true) return;
+                            setState(() {
+                              if (checked == true) {
+                                _selectedOffreIds.add(offre.id);
+                              } else {
+                                _selectedOffreIds.remove(offre.id);
+                              }
+                            });
+                          }
+                        : null,
+                  );
+                }),
+                if (_selectedOffreIds.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(top: SizeConfig.blockSizeVertical),
+                    child: Text(
+                      'Total : ${AppCurrency.formatFromXof(_selectedPrestationsTotal)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: SizeConfig.fontSize(
+                          SizeConfig.blockSizeHorizontal * 3.4,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
               SizedBox(height: SizeConfig.blockSizeVertical * 2),
               _label('confirm_description_label'.tr()),
               SizedBox(height: SizeConfig.blockSizeVertical * 0.5),
               TextFormField(
                 controller: _descriptionController,
-                decoration: _inputDecoration(hint: 'confirm_description_hint'.tr()),
+                decoration: _inputDecoration(
+                  hint: 'confirm_description_hint'.tr(),
+                ),
                 maxLines: 4,
                 textInputAction: TextInputAction.next,
               ),
@@ -431,7 +566,9 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
                                   color: Utilities().colorBlueDark,
                                 ),
                               ),
-                              SizedBox(width: SizeConfig.blockSizeHorizontal * 3),
+                              SizedBox(
+                                width: SizeConfig.blockSizeHorizontal * 3,
+                              ),
                               Text(
                                 'confirm_image_uploading'.tr(),
                                 style: TextStyle(
@@ -451,7 +588,9 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
                                 color: Utilities().colorBlueDark,
                                 size: 24,
                               ),
-                              SizedBox(width: SizeConfig.blockSizeHorizontal * 2),
+                              SizedBox(
+                                width: SizeConfig.blockSizeHorizontal * 2,
+                              ),
                               Text(
                                 'confirm_image_button'.tr(),
                                 style: TextStyle(
@@ -477,8 +616,9 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  onPressed:
-                      _locatingAddress ? null : _useCurrentLocationForAddress,
+                  onPressed: _locatingAddress
+                      ? null
+                      : _useCurrentLocationForAddress,
                   icon: _locatingAddress
                       ? SizedBox(
                           width: 18,
@@ -531,8 +671,7 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
                   width: SizeConfig.blockSizeHorizontal * 80,
                   height: SizeConfig.blockSizeVertical * 6,
                   isLoading: _isSubmitting,
-                  onTap: (_isSubmitting ||
-                          widget.prestataire.services.isEmpty)
+                  onTap: (_isSubmitting || widget.prestataire.services.isEmpty)
                       ? null
                       : _onConfirm,
                 ),
