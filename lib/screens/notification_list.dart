@@ -6,6 +6,7 @@ import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/router/app_routes.dart';
 import 'package:milleservices/services/notificationService.dart';
+import 'package:milleservices/services/push_local_notifications.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:provider/provider.dart';
 
@@ -57,6 +58,10 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
 
   int get _unreadCount => _items.where((n) => !n.read).length;
 
+  Future<void> _syncAppBadge() async {
+    await updateAppIconBadge(_unreadCount);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +104,7 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
           _items = list.map(_parse).whereType<_Notif>().toList();
           _loading = false;
         });
+        await _syncAppBadge();
       } else {
         setState(() {
           _notificationsEnabled = enabled;
@@ -166,7 +172,10 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
     }
     if (!mounted) return;
     setState(() => _marking = false);
-    if (ok) return;
+    if (ok) {
+      await _syncAppBadge();
+      return;
+    }
     setState(() {
       for (var i = 0; i < _items.length && i < previous.length; i++) {
         _items[i].read = previous[i];
@@ -179,6 +188,7 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
     if (item.read || item.id.isEmpty) return;
     final token = context.read<UserProvider>().token;
     setState(() => item.read = true);
+    await _syncAppBadge();
     if (token == null || token.isEmpty) return;
     try {
       await _dio.patch(

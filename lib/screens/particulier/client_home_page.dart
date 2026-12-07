@@ -15,6 +15,7 @@ import 'package:milleservices/screens/particulier/referral_page.dart';
 import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/services/app_currency.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_loading_view.dart';
 import 'package:milleservices/widgets/app_network_image.dart';
 
 /// Accueil client : services, parrainage, demandes.
@@ -1723,7 +1724,9 @@ class _RequestsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final all = context.watch<PrestationsProvider>().myPrestations;
+    final provider = context.watch<PrestationsProvider>();
+    final all = provider.myPrestations;
+    final loading = provider.isLoading && all.isEmpty;
     final ongoing = all
         .where((item) => item.isEnAttente || item.isAcceptee || item.isEnCours)
         .toList()
@@ -1761,7 +1764,9 @@ class _RequestsTab extends StatelessWidget {
           onSelectFinished: onSelectFinished,
         ),
         const SizedBox(height: 16),
-        if (items.isEmpty)
+        if (loading)
+          const AppLoadingView(messageKey: 'common_loading_requests')
+        else if (items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 36),
             child: Text(

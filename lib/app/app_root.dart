@@ -6,11 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:milleservices/providers/auth_resume_provider.dart';
 import 'package:milleservices/providers/settings_provider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/router/app_router.dart';
 import 'package:milleservices/services/app_bootstrap.dart';
+import 'package:milleservices/services/app_commission.dart';
 import 'package:milleservices/services/app_currency.dart';
 import 'package:milleservices/services/app_version_check.dart';
 import 'package:milleservices/services/fcm_debug_log.dart';
@@ -52,6 +54,7 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
     if (_appBootstrap.minSplashElapsed) {
       _maybeCheckAppVersion();
       unawaited(AppCurrency.refreshRatesFromApi());
+      unawaited(AppCommission.refreshFromApi());
     }
   }
 
@@ -62,6 +65,7 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       // Recheck force update au retour au premier plan.
       _maybeCheckAppVersion(forceRecheck: true);
       unawaited(AppCurrency.refreshRatesFromApi());
+      unawaited(AppCommission.refreshFromApi());
     }
   }
 
@@ -144,6 +148,9 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
         ).copyWith(surface: Colors.white),
         scaffoldBackgroundColor: Colors.white,
         canvasColor: Colors.white,
+        fontFamily: GoogleFonts.poppins().fontFamily,
+        textTheme: GoogleFonts.poppinsTextTheme(),
+        primaryTextTheme: GoogleFonts.poppinsTextTheme(),
       ),
       routerConfig: router,
       localizationsDelegates: context.localizationDelegates,

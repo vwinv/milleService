@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:milleservices/services/app_commission.dart';
 import 'package:milleservices/services/fcm_debug_log.dart';
 import 'package:milleservices/services/navigation.dart';
 import 'package:milleservices/services/sizeConfig.dart';
@@ -11,11 +12,11 @@ import 'package:milleservices/services/sizeConfig.dart';
 // Change la ligne active selon ton environnement :
 //
 //const String kBackendBaseUrl = 'http://0.0.0.0:3001'; // iOS sim / macOS
-const String kBackendBaseUrl =
-    'http://192.168.1.6:3001'; // iPhone sur le Wi-Fi du Mac
-//const String kBackendBaseUrl = 'http://10.0.2.2:3001'; // Android émulateur
 /* const String kBackendBaseUrl =
-    'https://milleservice-backend-aacp.onrender.com'; */ // Render
+    'http://192.168.1.6:3001';  */ // iPhone sur le Wi-Fi du Mac
+//const String kBackendBaseUrl = 'http://10.0.2.2:3001'; // Android émulateur
+const String kBackendBaseUrl =
+    'https://milleservice-backend-aacp.onrender.com'; // Render
 //
 // Sans toucher le code (ex. téléphone physique → IP du Mac) :
 //   flutter run --dart-define=API_BASE_URL=http://192.168.1.6:3001
@@ -33,8 +34,8 @@ class Utilities {
   /// - false => position/adresse enregistree (profil/backend)
   static bool useRealtimeLocation = true;
 
-  /// Taux prélevé sur la somme des prestations.
-  static const double systemCommissionRate = 0.35;
+  /// Taux prélevé sur la somme des prestations (défaut ; voir [AppCommission]).
+  static double get systemCommissionRate => AppCommission.globalRate;
 
   String get baseUrl => resolveBackendBaseUrl();
   String imagePath = "assets/images/";
@@ -284,9 +285,12 @@ class PrestationBillingBreakdown {
 /// Montant à payer = somme des prestations choisies.
 PrestationBillingBreakdown computePrestationBilling({
   required double baseWorkFcfa,
+  String? serviceId,
+  double? commissionRate,
 }) {
   final base = baseWorkFcfa < 0 ? 0.0 : baseWorkFcfa;
-  final commission = base * Utilities.systemCommissionRate;
+  final rate = commissionRate ?? AppCommission.rateForService(serviceId);
+  final commission = base * rate;
   return PrestationBillingBreakdown(
     baseAmountFcfa: base,
     serviceFeeFcfa: 0,

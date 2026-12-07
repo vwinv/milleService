@@ -6,6 +6,7 @@ import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/screens/particulier/paiement_recap_page.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_loading_view.dart';
 import 'package:provider/provider.dart';
 
 /// Entrée paiement : utilise [initial] si fourni, sinon GET `/prestations/:id`.
@@ -123,7 +124,7 @@ class _PaiementRecapEntryState extends State<PaiementRecapEntry> {
     if (_loading) {
       return const Scaffold(
         backgroundColor: Color(0xFFF5F6FA),
-        body: Center(child: CircularProgressIndicator()),
+        body: AppLoadingView(messageKey: 'common_loading_demande'),
       );
     }
     return Scaffold(

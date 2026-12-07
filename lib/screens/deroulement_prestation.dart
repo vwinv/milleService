@@ -2933,7 +2933,10 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
   double _computedMontantAPayer(Prestation p) {
     final work = p.montantPrestations;
     if (work == null || work <= 0) return 0;
-    return computePrestationBilling(baseWorkFcfa: work).totalToPayFcfa;
+    return computePrestationBilling(
+      baseWorkFcfa: work,
+      serviceId: p.service?.id,
+    ).totalToPayFcfa;
   }
 
   String _money(double value) => AppCurrency.formatFromXof(value);

@@ -184,92 +184,28 @@ class UserController {
     }
   }
 
+  /// Conversion multi-profil désactivée : un compte = un seul profil.
   Future<ResponseData> becomePrestataire(String token) async {
-    bool hasInternet = await _checkInternetConnection();
-    if (!hasInternet) {
-      return ResponseData(
-        success: false,
-        message:
-            "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
-        data: null,
-        status: 0,
-        emailNotVerified: false,
-      );
-    }
-
-    try {
-      final response = await dio.post(
-        '/auth/me/become-prestataire',
-        options: Options(
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer $token",
-          },
-          validateStatus: (status) => status != null && status < 500,
-        ),
-      );
-
-      return ResponseData.fromJson({
-        "success": response.data['success'],
-        "data": response.data['data'],
-        "message": response.data["message"] ?? "",
-        "emailNotVerified": false,
-        "status": response.statusCode,
-      });
-    } on DioException catch (e) {
-      return ResponseData.fromJson({
-        "success": false,
-        "data": null,
-        "status": e.response?.statusCode ?? 500,
-        "message": e.response?.data?['message'] ??
-            "Échec de la création du profil prestataire",
-        "emailNotVerified": false,
-      });
-    }
+    return ResponseData(
+      success: false,
+      message:
+          "Impossible de convertir ce compte. Créez un compte prestataire distinct (autre e-mail / téléphone).",
+      data: null,
+      status: 409,
+      emailNotVerified: false,
+    );
   }
 
+  /// Conversion multi-profil désactivée : un compte = un seul profil.
   Future<ResponseData> becomeParticulier(String token) async {
-    bool hasInternet = await _checkInternetConnection();
-    if (!hasInternet) {
-      return ResponseData(
-        success: false,
-        message:
-            "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
-        data: null,
-        status: 0,
-        emailNotVerified: false,
-      );
-    }
-
-    try {
-      final response = await dio.post(
-        '/auth/me/become-particulier',
-        options: Options(
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer $token",
-          },
-          validateStatus: (status) => status != null && status < 500,
-        ),
-      );
-
-      return ResponseData.fromJson({
-        "success": response.data['success'],
-        "data": response.data['data'],
-        "message": response.data["message"] ?? "",
-        "emailNotVerified": false,
-        "status": response.statusCode,
-      });
-    } on DioException catch (e) {
-      return ResponseData.fromJson({
-        "success": false,
-        "data": null,
-        "status": e.response?.statusCode ?? 500,
-        "message": e.response?.data?['message'] ??
-            "Échec de la création du profil client",
-        "emailNotVerified": false,
-      });
-    }
+    return ResponseData(
+      success: false,
+      message:
+          "Impossible de convertir ce compte. Créez un compte client distinct (autre e-mail / téléphone).",
+      data: null,
+      status: 409,
+      emailNotVerified: false,
+    );
   }
 
   Future<ResponseData> listAdresses(String token) {

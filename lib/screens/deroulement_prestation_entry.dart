@@ -6,6 +6,7 @@ import 'package:milleservices/models/prestation.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/screens/deroulement_prestation.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_loading_view.dart';
 import 'package:provider/provider.dart';
 
 /// Entrée déroulement : utilise [initial] si fourni (go_router `extra`),
@@ -130,10 +131,10 @@ class _DeroulementPrestationEntryState extends State<DeroulementPrestationEntry>
 
     return Scaffold(
       appBar: AppBar(),
-      body: Center(
-        child: _loading
-            ? CircularProgressIndicator(color: Utilities().colorBlueDark)
-            : Padding(
+      body: _loading
+          ? const AppLoadingView(messageKey: 'common_loading_demande')
+          : Center(
+              child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -141,6 +142,10 @@ class _DeroulementPrestationEntryState extends State<DeroulementPrestationEntry>
                     Text(
                       _error ?? 'Prestation introuvable.',
                       textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Utilities().colorBlueDark,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     TextButton(
@@ -156,7 +161,7 @@ class _DeroulementPrestationEntryState extends State<DeroulementPrestationEntry>
                   ],
                 ),
               ),
-      ),
+            ),
     );
   }
 }

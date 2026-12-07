@@ -10,6 +10,8 @@ import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/services/app_currency.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/providers/prestationsProvider.dart';
+import 'package:milleservices/widgets/app_loading_view.dart';
 import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/prestataire_inbox_empty.dart';
 import 'package:provider/provider.dart';
@@ -318,6 +320,8 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<UserProvider>();
+    final loading =
+        context.watch<PrestationsProvider>().isLoading && widget.items.isEmpty;
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
     final count = widget.items.length;
 
@@ -398,7 +402,9 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
           ),
           const SizedBox(height: 14),
           Expanded(
-            child: count == 0
+            child: loading
+                ? const AppLoadingView(messageKey: 'common_loading_requests')
+                : count == 0
                 ? ListView(
                     padding: EdgeInsets.only(bottom: 110 + bottom),
                     children: [

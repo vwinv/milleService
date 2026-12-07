@@ -1022,100 +1022,28 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
-  /// Crée un profil PRESTATAIRE à partir d'un compte PARTICULIER
-  /// et bascule le rôle côté backend.
+  /// Conversion multi-profil désactivée : un compte = un seul profil.
   Future<ResponseData> becomePrestataire() async {
-    if (_token == null) {
-      return ResponseData(
-        success: false,
-        message: "Utilisateur non authentifié",
-        data: null,
-        status: 401,
-        emailNotVerified: false,
-      );
-    }
-
-    setLoading(true);
-    try {
-      var data = await userController.becomePrestataire(_token!);
-      if (data.status == 401) {
-        await refreshToken();
-        if (_token != null) {
-          data = await userController.becomePrestataire(_token!);
-        }
-      }
-
-      if (data.success == true && data.data != null) {
-        final payload = data.data as Map<String, dynamic>;
-        _user = User.fromJson(payload['user']);
-        final aboJson = payload['abonnement'];
-        _applyAbonnementState(
-          aboJson != null ? Abonnement.fromJson(aboJson) : null,
-        );
-        _token = payload['access_token'];
-        _Rtoken = payload['refresh_token'];
-
-        notifyListeners();
-
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString("token", _token!);
-        await prefs.setString("Rtoken", _Rtoken!);
-        await prefs.setString("user", User.encode(_user!));
-        await _persistAbonnementCache(prefs);
-        await _purgeInvalidAbonnementCache();
-        await syncLiveLocationTracking();
-      }
-
-      return data;
-    } finally {
-      setLoading(false);
-    }
+    return ResponseData(
+      success: false,
+      message:
+          "Impossible de convertir ce compte. Créez un compte prestataire distinct (autre e-mail / téléphone).",
+      data: null,
+      status: 409,
+      emailNotVerified: false,
+    );
   }
 
-  /// Crée un profil PARTICULIER à partir d'un compte PRESTATAIRE
-  /// et bascule le rôle côté backend.
+  /// Conversion multi-profil désactivée : un compte = un seul profil.
   Future<ResponseData> becomeParticulier() async {
-    if (_token == null) {
-      return ResponseData(
-        success: false,
-        message: "Utilisateur non authentifié",
-        data: null,
-        status: 401,
-        emailNotVerified: false,
-      );
-    }
-
-    setLoading(true);
-    try {
-      var data = await userController.becomeParticulier(_token!);
-      if (data.status == 401) {
-        await refreshToken();
-        if (_token != null) {
-          data = await userController.becomeParticulier(_token!);
-        }
-      }
-
-      if (data.success == true && data.data != null) {
-        final payload = data.data as Map<String, dynamic>;
-        _user = User.fromJson(payload['user']);
-        _abonnement = null;
-        _token = payload['access_token'];
-        _Rtoken = payload['refresh_token'];
-
-        notifyListeners();
-
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString("token", _token!);
-        await prefs.setString("Rtoken", _Rtoken!);
-        await prefs.setString("user", User.encode(_user!));
-        await prefs.remove("abonnement");
-        await syncLiveLocationTracking();
-      }
-
-      return data;
-    } finally {
-      setLoading(false);
-    }
+    return ResponseData(
+      success: false,
+      message:
+          "Impossible de convertir ce compte. Créez un compte client distinct (autre e-mail / téléphone).",
+      data: null,
+      status: 409,
+      emailNotVerified: false,
+    );
   }
 
   Future<ResponseData> deleteAccount() async {

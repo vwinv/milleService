@@ -27,6 +27,7 @@ import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/app_network_image.dart';
 import 'package:milleservices/widgets/app_permissions_panel.dart';
+import 'package:milleservices/widgets/app_loading_view.dart';
 import 'package:milleservices/widgets/prestataire_inbox_empty.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -569,6 +570,8 @@ class _PrestataireHomePageState extends State<PrestataireHomePage> {
     required List<Prestation> items,
   }) {
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
+    final loading =
+        context.watch<PrestationsProvider>().isLoading && items.isEmpty;
     final enCours = items.where((p) => p.isAcceptee || p.isEnCours).toList();
     final terminees = items.where((p) => p.isTerminee || p.isPayee).toList();
     final visible = _missionsShowDone ? terminees : enCours;
@@ -624,7 +627,9 @@ class _PrestataireHomePageState extends State<PrestataireHomePage> {
           ),
           const SizedBox(height: 14),
           Expanded(
-            child: visible.isEmpty
+            child: loading
+                ? const AppLoadingView(messageKey: 'common_loading_requests')
+                : visible.isEmpty
                 ? ListView(
                     padding: EdgeInsets.only(bottom: 110 + bottom),
                     children: [

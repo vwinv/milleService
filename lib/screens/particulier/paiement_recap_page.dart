@@ -54,7 +54,10 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
   double get _montant {
     final work = widget.prestation.montantPrestations;
     if (work == null || work <= 0) return 0;
-    return computePrestationBilling(baseWorkFcfa: work).totalToPayFcfa;
+    return computePrestationBilling(
+      baseWorkFcfa: work,
+      serviceId: widget.prestation.service?.id,
+    ).totalToPayFcfa;
   }
 
   int _pointsNeeded(double montant) {

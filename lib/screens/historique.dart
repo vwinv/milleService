@@ -9,6 +9,7 @@ import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/services/app_currency.dart';
 import 'package:milleservices/services/sizeConfig.dart';
 import 'package:milleservices/services/utilities.dart';
+import 'package:milleservices/widgets/app_loading_view.dart';
 import 'package:provider/provider.dart';
 
 /// Page d'historique des prestations.
@@ -37,12 +38,14 @@ class _HistoriqueState extends State<Historique> {
   late List<Prestation> _items;
   Timer? _timer;
   bool _reloading = false;
+  bool _initialLoading = false;
 
   @override
   void initState() {
     super.initState();
     _items = _applyFilter(widget.prestations);
     if (widget.refreshFilter != null) {
+      _initialLoading = _items.isEmpty;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(_reload());
       });
@@ -79,7 +82,10 @@ class _HistoriqueState extends State<Historique> {
       if (!mounted) return;
       setState(() {
         _items = _applyFilter(provider.myPrestations);
+        _initialLoading = false;
       });
+    } catch (_) {
+      if (mounted) setState(() => _initialLoading = false);
     } finally {
       _reloading = false;
     }
@@ -106,7 +112,9 @@ class _HistoriqueState extends State<Historique> {
         ),
       ),
       backgroundColor: Colors.white,
-      body: _items.isEmpty
+      body: _initialLoading
+          ? const AppLoadingView(messageKey: 'common_loading_requests')
+          : _items.isEmpty
           ? Center(
               child: Text(
                 'hist_empty'.tr(),

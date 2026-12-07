@@ -105,3 +105,35 @@ Future<void> displayPushFromRemoteMessage(RemoteMessage message) async {
     ),
   );
 }
+
+/// Aligne le badge de l'icône app sur le nombre de notifications non lues.
+/// À 0 : efface le badge et retire les notifs de la barre système.
+Future<void> updateAppIconBadge(int unreadCount) async {
+  final count = unreadCount < 0 ? 0 : unreadCount;
+  try {
+    await initPushLocalNotifications();
+    if (count == 0) {
+      await _plugin.cancelAll();
+    }
+    if (Platform.isIOS) {
+      await _plugin.show(
+        991991991,
+        null,
+        null,
+        NotificationDetails(
+          iOS: DarwinNotificationDetails(
+            presentAlert: false,
+            presentSound: false,
+            presentBadge: true,
+            badgeNumber: count,
+          ),
+        ),
+      );
+      if (count == 0) {
+        await _plugin.cancel(991991991);
+      }
+    }
+  } catch (_) {
+    // Ne jamais casser le flux métier pour un badge.
+  }
+}
