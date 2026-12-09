@@ -24,11 +24,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   final _email = TextEditingController();
   final _phone = TextEditingController();
+  final _code = TextEditingController();
   final _password = TextEditingController();
   PhoneCountry _country = syncDefaultPhoneCountry();
   bool _hidePassword = true;
   bool _formattingPhone = false;
   bool _userPickedCountry = false;
+  /// 0 = demande OTP, 1 = code + nouveau mot de passe
+  int _step = 0;
 
   @override
   void initState() {
@@ -52,6 +55,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     _phone.removeListener(_formatPhone);
     _email.dispose();
     _phone.dispose();
+    _code.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -125,7 +129,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     _formatPhone();
   }
 
-  Future<void> _submit() async {
+  Future<void> _requestCode() async {
     final users = context.read<UserProvider>();
     if (users.isLoading) return;
     final email = _email.text.trim();
@@ -142,6 +146,41 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _error('auth_phone_invalid'.tr());
       return;
     }
+
+    final res = await users.requestPasswordReset(
+      email: email,
+      telephone: phone,
+    );
+    if (!mounted) return;
+    final message = res.message?.toString().trim() ?? '';
+    Utilities().showMesage(
+      context,
+      res.success == true ? 'success' : 'error',
+      message.isNotEmpty
+          ? message
+          : (res.success == true
+                ? 'Un code a été envoyé par SMS et e-mail.'
+                : 'forgot_failed'.tr()),
+    );
+    if (res.success == true) {
+      setState(() => _step = 1);
+    }
+  }
+
+  Future<void> _confirmReset() async {
+    final users = context.read<UserProvider>();
+    if (users.isLoading) return;
+    final email = _email.text.trim();
+    final phone = _internationalNumber();
+    final code = _code.text.trim();
+    if (phone == null) {
+      _error('auth_phone_invalid'.tr());
+      return;
+    }
+    if (code.length != 6) {
+      _error('Entrez le code à 6 chiffres reçu.');
+      return;
+    }
     if (_password.text.length < 8) {
       _error(
         _password.text.isEmpty
@@ -151,9 +190,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
 
-    final res = await users.forgotPassword(
+    final res = await users.confirmPasswordReset(
       email: email,
       telephone: phone,
+      code: code,
       newPassword: _password.text,
     );
     if (!mounted) return;
@@ -236,7 +276,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'forgot_subtitle'.tr(),
+                  _step == 0
+                      ? 'Entrez votre e-mail et téléphone pour recevoir un code.'
+                      : 'Saisissez le code reçu, puis votre nouveau mot de passe.',
                   style: const TextStyle(
                     color: _muted,
                     fontSize: 15,
@@ -261,32 +303,56 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       ),
                       const SizedBox(height: 10),
                       _phoneBox(),
-                      const SizedBox(height: 10),
-                      _box(
-                        controller: _password,
-                        hint: 'forgot_new_password'.tr(),
-                        icon: Icons.lock_outline,
-                        obscure: _hidePassword,
-                        suffix: IconButton(
-                          onPressed: () =>
-                              setState(() => _hidePassword = !_hidePassword),
-                          icon: Icon(
-                            _hidePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            color: _muted,
-                            size: 20,
+                      if (_step == 1) ...[
+                        const SizedBox(height: 10),
+                        _box(
+                          controller: _code,
+                          hint: 'Code à 6 chiffres',
+                          icon: Icons.pin_outlined,
+                          keyboard: TextInputType.number,
+                        ),
+                        const SizedBox(height: 10),
+                        _box(
+                          controller: _password,
+                          hint: 'forgot_new_password'.tr(),
+                          icon: Icons.lock_outline,
+                          obscure: _hidePassword,
+                          suffix: IconButton(
+                            onPressed: () =>
+                                setState(() => _hidePassword = !_hidePassword),
+                            icon: Icon(
+                              _hidePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: _muted,
+                              size: 20,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
+                if (_step == 1) ...[
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: loading ? null : _requestCode,
+                    child: const Text(
+                      'Renvoyer le code',
+                      style: TextStyle(
+                        color: _navy,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 56,
                   child: FilledButton(
-                    onPressed: loading ? null : _submit,
+                    onPressed: loading
+                        ? null
+                        : (_step == 0 ? _requestCode : _confirmReset),
                     style: FilledButton.styleFrom(
                       backgroundColor: _navy,
                       foregroundColor: Colors.white,
@@ -312,7 +378,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text('forgot_submit'.tr()),
+                              Text(
+                                _step == 0
+                                    ? 'Recevoir le code'
+                                    : 'forgot_submit'.tr(),
+                              ),
                               const SizedBox(width: 8),
                               const Icon(Icons.arrow_forward, size: 18),
                             ],

@@ -1,7 +1,8 @@
-/// Règles affichées et utilisées côté client.
+/// Règles affichées côté client (particuliers uniquement).
 /// Le crédit réel est fait par le backend (`points.constants.ts`) :
-/// 1 point = 100 F, un parrainage = 10 points (1 000 F),
-/// 200 points = un service jusqu'à 20 000 F.
+/// 1 point = 100 F affichés, un parrainage = 10 points (1 000 F),
+/// seuil indicatif 200 points pour les cadeaux (catalogue à venir).
+/// Les points ne permettent plus de payer une prestation.
 class LoyaltyRules {
   LoyaltyRules._();
 

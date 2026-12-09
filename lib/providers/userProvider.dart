@@ -291,15 +291,30 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<ResponseData> forgotPassword({
+  Future<ResponseData> requestPasswordReset({
     required String email,
     required String telephone,
+  }) async {
+    setLoading(true);
+    final data = await authcontroller.requestPasswordReset(
+      email: email,
+      telephone: telephone,
+    );
+    setLoading(false);
+    return data;
+  }
+
+  Future<ResponseData> confirmPasswordReset({
+    required String email,
+    required String telephone,
+    required String code,
     required String newPassword,
   }) async {
     setLoading(true);
-    final data = await authcontroller.forgotPassword(
+    final data = await authcontroller.confirmPasswordReset(
       email: email,
       telephone: telephone,
+      code: code,
       newPassword: newPassword,
     );
     setLoading(false);

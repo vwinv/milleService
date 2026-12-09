@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +8,6 @@ import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/providers/prestationsProvider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/services/app_currency.dart';
-import 'package:milleservices/services/loyalty_rules.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/paiement_soft_pay_sheet.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -37,19 +34,9 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
   static const _om = Color(0xFF1A1A1A);
   static const _omAccent = Color(0xFFFF7900);
   static const _free = Color(0xFFE30613);
-  static const _pointsBlue = Color(0xFF3D6BFF);
 
   String _method = 'wave_sn';
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(context.read<UserProvider>().refreshLoyalty());
-    });
-  }
 
   double get _montant {
     final work = widget.prestation.montantPrestations;
@@ -58,16 +45,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       baseWorkFcfa: work,
       serviceId: widget.prestation.service?.id,
     ).totalToPayFcfa;
-  }
-
-  int _pointsNeeded(double montant) {
-    if (montant <= 0) return 0;
-    return (montant / LoyaltyRules.pointValueFcfa).ceil();
-  }
-
-  bool _canPayWithPoints(int available, double montant) {
-    final needed = _pointsNeeded(montant);
-    return needed > 0 && available >= needed;
   }
 
   String _money(double value, {bool withCurrency = true}) =>
@@ -95,28 +72,11 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       return;
     }
 
-    final availablePoints = userProvider.user?.points ?? 0;
-    final payWithPoints = _method == 'points';
-    if (payWithPoints && !_canPayWithPoints(availablePoints, montant)) {
-      Utilities().showMesage(
-        context,
-        'error',
-        'pay_recap_points_not_enough'.tr(),
-      );
-      return;
-    }
-    final pointsToUse =
-        payWithPoints ? _pointsNeeded(montant) : 0;
-
     setState(() => _busy = true);
     try {
       // Carte bancaire → Stripe PaymentSheet (hors flux SamirPay).
       if (_method == 'card') {
-        final ok = await _payWithStripe(
-          token: token,
-          pointsToUse: pointsToUse,
-          userProvider: userProvider,
-        );
+        final ok = await _payWithStripe(token: token);
         if (!mounted) return;
         if (ok) context.pop(true);
         return;
@@ -125,7 +85,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       final init = await PrestationsController.instance.initPaydunyaPaiement(
         token,
         widget.prestation.id,
-        points: pointsToUse,
       );
       if (!mounted) return;
       if (init.success != true || init.data is! Map) {
@@ -139,22 +98,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
         return;
       }
       final initMap = Map<String, dynamic>.from(init.data as Map);
-      if (initMap['paidWithPoints'] == true) {
-        await userProvider.refreshLoyalty();
-        if (!mounted) return;
-        await context.read<PrestationsProvider>().fetchPrestationOnceAndEmit(
-          widget.prestation.id,
-          token,
-        );
-        if (!mounted) return;
-        Utilities().showMesage(
-          context,
-          'success',
-          'deroulement_marked_paid'.tr(),
-        );
-        context.pop(true);
-        return;
-      }
 
       final invoiceToken = initMap['invoiceToken']?.toString().trim();
       final checkoutUrlFallback = initMap['checkoutUrl']?.toString().trim();
@@ -258,16 +201,11 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
     }
   }
 
-  Future<bool> _payWithStripe({
-    required String token,
-    required int pointsToUse,
-    required UserProvider userProvider,
-  }) async {
+  Future<bool> _payWithStripe({required String token}) async {
     final currency = await AppCurrency.load();
     final init = await PrestationsController.instance.initStripePaiement(
       token,
       widget.prestation.id,
-      points: pointsToUse,
       currency: currency,
     );
     if (!mounted) return false;
@@ -282,21 +220,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       return false;
     }
     final initMap = Map<String, dynamic>.from(init.data as Map);
-    if (initMap['paidWithPoints'] == true) {
-      await userProvider.refreshLoyalty();
-      if (!mounted) return false;
-      await context.read<PrestationsProvider>().fetchPrestationOnceAndEmit(
-        widget.prestation.id,
-        token,
-      );
-      if (!mounted) return false;
-      Utilities().showMesage(
-        context,
-        'success',
-        'deroulement_marked_paid'.tr(),
-      );
-      return true;
-    }
 
     final clientSecret = initMap['clientSecret']?.toString().trim() ?? '';
     final publishableKey = initMap['publishableKey']?.toString().trim() ?? '';
@@ -328,10 +251,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       if (!mounted) return false;
       final code = e.error.code;
       if (code == FailureCode.Canceled) {
-        await PrestationsController.instance.releasePointReservation(
-          token: token,
-          prestationId: widget.prestation.id,
-        );
         return false;
       }
       Utilities().showMesage(
@@ -488,7 +407,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
         : (p.typeDeTache ?? '—').trim();
     final providerName = (p.prestataire?.nom ?? '').trim();
     final address = (p.adresse ?? '').trim();
-    final points = context.watch<UserProvider>().user?.points ?? 0;
     final montant = _montant;
     final lines = p.prestations;
 
@@ -585,12 +503,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  _pointsInfoBanner(
-                    points: points,
-                    needed: _pointsNeeded(montant),
-                    canPay: _canPayWithPoints(points, montant),
-                  ),
                   const SizedBox(height: 22),
                   Text(
                     'pay_recap_via'.tr(),
@@ -601,21 +513,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  if (_canPayWithPoints(points, montant)) ...[
-                    _methodTile(
-                      id: 'points',
-                      label: 'pay_recap_method_points'.tr(),
-                      badge: _brandBadge(
-                        bg: _pointsBlue,
-                        child: const Icon(
-                          Icons.stars_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
                   _methodTile(
                     id: 'wave_sn',
                     label: 'Wave',
@@ -725,65 +622,6 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _pointsInfoBanner({
-    required int points,
-    required int needed,
-    required bool canPay,
-  }) {
-    final body = canPay
-        ? 'pay_recap_points_can_pay'.tr()
-        : 'pay_recap_points_need'.tr(namedArgs: {'needed': '$needed'});
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF3D0),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.card_giftcard_rounded,
-              color: Color(0xFFE8A0B8),
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'pay_recap_points_you_have'.tr(
-                    namedArgs: {'count': '$points'},
-                  ),
-                  style: const TextStyle(
-                    color: _navy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  body,
-                  style: const TextStyle(
-                    color: _muted,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 13,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

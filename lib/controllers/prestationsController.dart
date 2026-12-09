@@ -614,25 +614,10 @@ class PrestationsController {
     }
   }
 
-  Future<void> releasePointReservation({
-    required String token,
-    required String prestationId,
-  }) async {
-    try {
-      await dio.post(
-        '/prestations/$prestationId/paiement/points/annuler',
-        options: Options(
-          headers: {'Authorization': 'Bearer $token'},
-        ),
-      );
-    } catch (_) {}
-  }
-
   /// Prépare un paiement carte Stripe. POST …/paiement/stripe/init
   Future<ResponseData> initStripePaiement(
     String token,
     String prestationId, {
-    int points = 0,
     String? currency,
   }) async {
     try {
@@ -653,7 +638,6 @@ class PrestationsController {
       final response = await dio.post(
         '/prestations/$prestationId/paiement/stripe/init',
         data: {
-          'points': points,
           if (cur != null && cur.isNotEmpty) 'currency': cur,
         },
         options: Options(
@@ -793,9 +777,8 @@ class PrestationsController {
   /// Prépare un paiement PayDunya pour une prestation terminée. POST …/paiement/paydunya/init
   Future<ResponseData> initPaydunyaPaiement(
     String token,
-    String prestationId, {
-    int points = 0,
-  }) async {
+    String prestationId,
+  ) async {
     try {
       final hasInternet = await _checkInternetConnection();
       if (!hasInternet) {
@@ -813,7 +796,7 @@ class PrestationsController {
       );
       final response = await dio.post(
         '/prestations/$prestationId/paiement/paydunya/init',
-        data: {'points': points},
+        data: const <String, dynamic>{},
         options: Options(
           headers: {
             'Content-Type': 'application/json',

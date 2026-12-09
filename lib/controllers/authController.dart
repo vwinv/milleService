@@ -519,9 +519,74 @@ class Authcontroller {
     }
   }
 
-  Future<ResponseData> forgotPassword({
+  Future<ResponseData> requestPasswordReset({
     required String email,
     required String telephone,
+  }) async {
+    try {
+      final hasInternet = await _checkInternetConnection();
+      if (!hasInternet) {
+        return ResponseData(
+          success: false,
+          message:
+              "Aucune connexion internet. Veuillez vérifier votre connexion et réessayer.",
+          data: null,
+          status: 0,
+          emailNotVerified: false,
+        );
+      }
+
+      final response = await dio.post(
+        "/auth/forgot-password/request",
+        data: jsonEncode({
+          "email": email.trim(),
+          "telephone": telephone.trim(),
+        }),
+        options: Options(headers: {"Content-Type": "application/json"}),
+      );
+
+      return ResponseData.fromJson({
+        "success": response.data['success'] ?? true,
+        "data": response.data['data'] ?? response.data,
+        "status": response.statusCode,
+        "message":
+            response.data["message"] ??
+            "Si un compte correspond, un code a été envoyé.",
+        "emailNotVerified": false,
+      });
+    } on DioException catch (e) {
+      if (e.response != null) {
+        final raw = e.response!.data;
+        return ResponseData.fromJson({
+          "success": false,
+          "data": [],
+          "status": e.response!.statusCode,
+          "message": _nestApiMessage(raw) ?? "Erreur serveur",
+          "emailNotVerified": false,
+        });
+      }
+      return ResponseData.fromJson({
+        "success": false,
+        "data": [],
+        "status": 500,
+        "message": _networkErrorMessageForUser(e),
+        "emailNotVerified": false,
+      });
+    } catch (_) {
+      return ResponseData.fromJson({
+        "success": false,
+        "data": [],
+        "status": 500,
+        "message": "Erreur inconnue",
+        "emailNotVerified": false,
+      });
+    }
+  }
+
+  Future<ResponseData> confirmPasswordReset({
+    required String email,
+    required String telephone,
+    required String code,
     required String newPassword,
   }) async {
     try {
@@ -538,10 +603,11 @@ class Authcontroller {
       }
 
       final response = await dio.post(
-        "/auth/forgot-password",
+        "/auth/forgot-password/confirm",
         data: jsonEncode({
           "email": email.trim(),
           "telephone": telephone.trim(),
+          "code": code.trim(),
           "newPassword": newPassword,
         }),
         options: Options(headers: {"Content-Type": "application/json"}),
