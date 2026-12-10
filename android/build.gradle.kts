@@ -16,6 +16,9 @@ subprojects {
             plugins.hasPlugin("com.android.application")
         ) {
             extensions.configure(BaseExtension::class.java) {
+                // Certains plugins (ex. geocoding_android) compilent en SDK 33,
+                // alors que les dépendances AndroidX/Firebase exigent >= 34.
+                compileSdkVersion(36)
                 compileOptions {
                     sourceCompatibility = JavaVersion.VERSION_17
                     targetCompatibility = JavaVersion.VERSION_17
