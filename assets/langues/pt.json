@@ -472,6 +472,8 @@
   "pay_recap_total": "Total",
   "pay_recap_via": "Pagamento via 1000 Services",
   "pay_recap_confirm": "Pagar e confirmar · {amount}",
+  "pay_recap_touchpay_pay": "Pagar com TouchPay · {amount}",
+  "pay_recap_touchpay_hint": "Será redirecionado para a página segura da TouchPay (Wave, Orange Money, Free Money, cartão).",
   "pay_recap_points_you_have": "Tem {count} pontos",
   "pay_recap_points_hint": "A partir de {goal} pontos, pague um serviço com os seus pontos. Convide os seus próximos.",
   "pay_recap_points_need": "São necessários {needed} pontos para pagar este serviço. Convide os seus próximos para ganhar mais pontos.",

@@ -774,6 +774,27 @@ class PrestationsController {
     }
   }
 
+  /// Prestataire de paiement actif côté serveur (GET /paiement/config).
+  /// `true` = plateforme externe (TouchPay) : un seul bouton « Payer avec TouchPay ».
+  /// En cas d'erreur réseau, on retombe sur l'affichage classique (Wave / OM / Free).
+  Future<bool> fetchExternalCheckout() async {
+    try {
+      final response = await dio.get(
+        '/paiement/config',
+        options: Options(
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final raw = response.data;
+      final data = raw is Map && raw['data'] is Map ? raw['data'] : raw;
+      if (data is Map) {
+        return data['externalCheckout'] == true ||
+            data['provider']?.toString() == 'touchpay';
+      }
+    } catch (_) {}
+    return false;
+  }
+
   /// Prépare un paiement PayDunya pour une prestation terminée. POST …/paiement/paydunya/init
   Future<ResponseData> initPaydunyaPaiement(
     String token,

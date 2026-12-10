@@ -13,7 +13,7 @@ import 'package:milleservices/services/sizeConfig.dart';
 //
 //const String kBackendBaseUrl = 'http://0.0.0.0:3001'; // iOS sim / macOS
 /* const String kBackendBaseUrl =
-    'http://192.168.1.6:3001';  */ // iPhone sur le Wi-Fi du Mac
+    'http://192.168.1.66:3001';  */ // iPhone sur le Wi-Fi du Mac
 //const String kBackendBaseUrl = 'http://10.0.2.2:3001'; // Android émulateur
 const String kBackendBaseUrl =
     'https://milleservice-backend-aacp.onrender.com'; // Render

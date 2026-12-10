@@ -12,6 +12,7 @@ import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/paiement_soft_pay_sheet.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Récapitulatif + choix du moyen de paiement.
 class PaiementRecapPage extends StatefulWidget {
@@ -37,6 +38,25 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
 
   String _method = 'wave_sn';
   bool _busy = false;
+
+  /// Prestataire externe (TouchPay) : pas de choix Wave / OM / Free dans l'app.
+  bool _externalCheckout = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPaymentConfig();
+  }
+
+  Future<void> _loadPaymentConfig() async {
+    final external = await PrestationsController.instance
+        .fetchExternalCheckout();
+    if (!mounted || !external) return;
+    setState(() {
+      _externalCheckout = true;
+      if (_method != 'card') _method = 'touchpay';
+    });
+  }
 
   double get _montant {
     final work = widget.prestation.montantPrestations;
@@ -101,12 +121,42 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
 
       final invoiceToken = initMap['invoiceToken']?.toString().trim();
       final checkoutUrlFallback = initMap['checkoutUrl']?.toString().trim();
+      final provider = initMap['provider']?.toString().trim() ?? '';
       if (invoiceToken == null || invoiceToken.isEmpty) {
         Utilities().showMesage(
           context,
           'error',
           'pay_recap_paydunya_unavailable'.tr(),
         );
+        return;
+      }
+
+      // TouchPay Web : ouverture de la page checkout (choix opérateur dans l’iframe).
+      if (provider == 'touchpay' &&
+          checkoutUrlFallback != null &&
+          checkoutUrlFallback.isNotEmpty) {
+        final uri = Uri.tryParse(checkoutUrlFallback);
+        if (uri == null || !uri.hasScheme) {
+          Utilities().showMesage(
+            context,
+            'error',
+            'pay_recap_paydunya_unavailable'.tr(),
+          );
+          return;
+        }
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        final ok = await _pollPayee(token, invoiceToken);
+        if (!mounted) return;
+        setState(() => _busy = false);
+        if (ok) {
+          context.pop(true);
+        } else {
+          Utilities().showMesage(
+            context,
+            'error',
+            'Paiement non confirmé. Si vous avez payé, revenez dans quelques secondes.',
+          );
+        }
         return;
       }
 
@@ -133,7 +183,7 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
           initialTelephone: user?.telephone?.toString() ?? '',
           email: user?.email?.toString(),
           montantLabel: amountLabel,
-          initialMethod: _method,
+          initialMethod: _method == 'touchpay' ? 'wave_sn' : _method,
           onSoftPay:
               ({
                 required String method,
@@ -513,53 +563,82 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _methodTile(
-                    id: 'wave_sn',
-                    label: 'Wave',
-                    badge: _brandBadge(
-                      bg: _wave,
-                      child: const Text(
-                        'W',
-                        style: TextStyle(
+                  if (_externalCheckout) ...[
+                    _methodTile(
+                      id: 'touchpay',
+                      label: 'TouchPay',
+                      badge: _brandBadge(
+                        bg: _navy,
+                        child: const Icon(
+                          Icons.lock_outline,
                           color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 18,
+                          size: 22,
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  _methodTile(
-                    id: 'orange_money_sn',
-                    label: 'Orange Money',
-                    badge: _brandBadge(
-                      bg: _om,
-                      child: const Text(
-                        'OM',
-                        style: TextStyle(
-                          color: _omAccent,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
+                    if (_method == 'touchpay') ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          'pay_recap_touchpay_hint'.tr(),
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ] else ...[
+                    _methodTile(
+                      id: 'wave_sn',
+                      label: 'Wave',
+                      badge: _brandBadge(
+                        bg: _wave,
+                        child: const Text(
+                          'W',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  _methodTile(
-                    id: 'free_money_sn',
-                    label: 'Free Money',
-                    badge: _brandBadge(
-                      bg: _free,
-                      child: const Text(
-                        'F',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 18,
+                    const SizedBox(height: 10),
+                    _methodTile(
+                      id: 'orange_money_sn',
+                      label: 'Orange Money',
+                      badge: _brandBadge(
+                        bg: _om,
+                        child: const Text(
+                          'OM',
+                          style: TextStyle(
+                            color: _omAccent,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    _methodTile(
+                      id: 'free_money_sn',
+                      label: 'Free Money',
+                      badge: _brandBadge(
+                        bg: _free,
+                        child: const Text(
+                          'F',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   _methodTile(
                     id: 'card',
@@ -609,9 +688,10 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
                           ),
                         )
                       : Text(
-                          'pay_recap_confirm'.tr(
-                            namedArgs: {'amount': _money(montant)},
-                          ),
+                          (_method == 'touchpay'
+                                  ? 'pay_recap_touchpay_pay'
+                                  : 'pay_recap_confirm')
+                              .tr(namedArgs: {'amount': _money(montant)}),
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,

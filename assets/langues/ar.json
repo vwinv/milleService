@@ -472,6 +472,8 @@
   "pay_recap_total": "الإجمالي",
   "pay_recap_via": "الدفع عبر 1000 Services",
   "pay_recap_confirm": "ادفع وأكّد · {amount}",
+  "pay_recap_touchpay_pay": "ادفع عبر TouchPay · {amount}",
+  "pay_recap_touchpay_hint": "سيتم تحويلك إلى صفحة TouchPay الآمنة (Wave وOrange Money وFree Money والبطاقة).",
   "pay_recap_points_you_have": "لديك {count} نقطة",
   "pay_recap_points_hint": "ابتداءً من {goal} نقطة، ادفع خدمة بنقاطك. ادعُ أقرباءك.",
   "pay_recap_points_need": "تحتاج إلى {needed} نقطة لدفع هذه الخدمة. ادعُ أقرباءك لكسب المزيد من النقاط.",
