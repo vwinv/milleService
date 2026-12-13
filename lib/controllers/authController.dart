@@ -545,13 +545,23 @@ class Authcontroller {
         options: Options(headers: {"Content-Type": "application/json"}),
       );
 
+      final payload = response.data;
+      final inner = payload is Map && payload['data'] is Map
+          ? payload['data'] as Map
+          : payload;
+      final innerMessage = inner is Map ? inner['message']?.toString() : null;
+      final topMessage = payload is Map ? payload['message']?.toString() : null;
+      final message = (innerMessage != null && innerMessage.trim().isNotEmpty)
+          ? innerMessage
+          : (topMessage != null && topMessage.trim().isNotEmpty && topMessage != 'OK')
+              ? topMessage
+              : "Si un compte correspond, un code a été envoyé par SMS.";
+
       return ResponseData.fromJson({
-        "success": response.data['success'] ?? true,
-        "data": response.data['data'] ?? response.data,
+        "success": payload is Map ? (payload['success'] ?? true) : true,
+        "data": payload is Map ? (payload['data'] ?? payload) : payload,
         "status": response.statusCode,
-        "message":
-            response.data["message"] ??
-            "Si un compte correspond, un code a été envoyé.",
+        "message": message,
         "emailNotVerified": false,
       });
     } on DioException catch (e) {
@@ -613,12 +623,25 @@ class Authcontroller {
         options: Options(headers: {"Content-Type": "application/json"}),
       );
 
+      final payload = response.data;
+      final inner = payload is Map && payload['data'] is Map
+          ? payload['data'] as Map
+          : payload;
+      final innerMessage = inner is Map ? inner['message']?.toString() : null;
+      final topMessage = payload is Map ? payload['message']?.toString() : null;
+      final message = (innerMessage != null && innerMessage.trim().isNotEmpty)
+          ? innerMessage
+          : (topMessage != null &&
+                  topMessage.trim().isNotEmpty &&
+                  topMessage != 'OK')
+              ? topMessage
+              : "Mot de passe mis à jour avec succès";
+
       return ResponseData.fromJson({
-        "success": response.data['success'] ?? true,
-        "data": response.data['data'] ?? response.data,
+        "success": payload is Map ? (payload['success'] ?? true) : true,
+        "data": payload is Map ? (payload['data'] ?? payload) : payload,
         "status": response.statusCode,
-        "message":
-            response.data["message"] ?? "Mot de passe mis à jour avec succès",
+        "message": message,
         "emailNotVerified": false,
       });
     } on DioException catch (e) {

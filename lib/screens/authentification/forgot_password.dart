@@ -159,7 +159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       message.isNotEmpty
           ? message
           : (res.success == true
-                ? 'Un code a été envoyé par SMS et e-mail.'
+                ? 'Un code a été envoyé par SMS.'
                 : 'forgot_failed'.tr()),
     );
     if (res.success == true) {
@@ -277,7 +277,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const SizedBox(height: 8),
                 Text(
                   _step == 0
-                      ? 'Entrez votre e-mail et téléphone pour recevoir un code.'
+                      ? 'Entrez votre e-mail et téléphone pour recevoir un code par SMS.'
                       : 'Saisissez le code reçu, puis votre nouveau mot de passe.',
                   style: const TextStyle(
                     color: _muted,
