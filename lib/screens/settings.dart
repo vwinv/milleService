@@ -86,25 +86,25 @@ class _SettingsState extends State<Settings> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 18, 28, 18),
-              child: Text(
-                'settings_choose_language'.tr(),
-                style: const TextStyle(
-                  color: _navy,
-                  fontSize: 28,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(28, 0, 28, 16),
-                itemCount: appLanguages.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                padding: const EdgeInsets.fromLTRB(28, 18, 28, 16),
+                itemCount: appLanguages.length + 1,
+                separatorBuilder: (_, index) =>
+                    SizedBox(height: index == 0 ? 18 : 12),
                 itemBuilder: (context, index) {
-                  final language = appLanguages[index];
+                  if (index == 0) {
+                    return Text(
+                      'settings_choose_language'.tr(),
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 28,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    );
+                  }
+                  final language = appLanguages[index - 1];
                   return _LanguageCard(
                     flag: language.flag,
                     label: language.label,

@@ -29,15 +29,19 @@ class _ClientHelpPageState extends State<ClientHelpPage> {
     final email = Utilities().emailEquipe.trim();
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) {
         final bottom = MediaQuery.viewPaddingOf(sheetContext).bottom;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + bottom),
-          child: Column(
+        final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.92;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 10, 20, 16 + bottom),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -108,6 +112,7 @@ class _ClientHelpPageState extends State<ClientHelpPage> {
                 ),
               ),
             ],
+            ),
           ),
         );
       },
@@ -129,13 +134,22 @@ class _ClientHelpPageState extends State<ClientHelpPage> {
         if (opened) return;
       } catch (_) {}
     }
+    if (!mounted) return;
+    Utilities().showMesage(
+      context,
+      'error',
+      'Impossible d’ouvrir le téléphone ou WhatsApp.',
+    );
   }
 
   Future<void> _openEmail(String email) async {
     final uri = Uri.parse('mailto:$email');
     try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (opened) return;
     } catch (_) {}
+    if (!mounted) return;
+    Utilities().showMesage(context, 'error', 'Impossible d’ouvrir l’e-mail.');
   }
 
   @override

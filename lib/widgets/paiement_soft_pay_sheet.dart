@@ -341,9 +341,7 @@ class _PaiementSoftPaySheetState extends State<PaiementSoftPaySheet> {
 
       if (res.success != true || res.data is! Map) {
         _showSnack(
-          res.message?.toString().isNotEmpty == true
-              ? res.message.toString()
-              : 'Paiement refusé. Réessayez.',
+          Utilities().userMessage(res.message, 'Paiement refusé. Réessayez.'),
         );
         return;
       }
@@ -539,7 +537,11 @@ class _PaiementSoftPaySheetState extends State<PaiementSoftPaySheet> {
           mainAxisSize: MainAxisSize.max,
           children: [
             const Spacer(),
-            ClipRRect(
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: mq.size.height - mq.padding.top,
+              ),
+              child: ClipRRect(
               borderRadius: PaiementSoftPaySheet.topBorderRadius,
               clipBehavior: Clip.antiAlias,
               child: Material(
@@ -897,6 +899,7 @@ class _PaiementSoftPaySheetState extends State<PaiementSoftPaySheet> {
         ),
       ),
       ),
+            ),
           ],
         ),
       ),

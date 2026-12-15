@@ -3,10 +3,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_navigation_flutter/google_navigation_flutter.dart'
     as navigation;
 import 'package:milleservices/services/live_location_sync.dart';
 import 'package:milleservices/services/navigation_voice_guidance.dart';
+import 'package:milleservices/widgets/map_fallback.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -127,6 +129,10 @@ class _ProviderNavigationViewState extends State<ProviderNavigationView> {
         ),
       );
       _sessionInitialized = true;
+      // Monte la vue native avant le guidage (évite un crash sans Play Services
+      // au démarrage, tout en gardant la qualité Navigation une fois prêt).
+      if (mounted) setState(() {});
+      await WidgetsBinding.instance.endOfFrame;
       // Couper Google avant le calcul et le démarrage : sinon sa voix
       // synthétique annonce le premier virage avant la voix choisie.
       await _muteGoogleVoice();
@@ -689,9 +695,13 @@ class _ProviderNavigationViewState extends State<ProviderNavigationView> {
 
             return SafeArea(
               top: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + bottom),
-                child: Column(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.92,
+                ),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + bottom),
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -763,6 +773,7 @@ class _ProviderNavigationViewState extends State<ProviderNavigationView> {
                       ),
                     ),
                   ],
+                  ),
                 ),
               ),
             );
@@ -855,7 +866,25 @@ class _ProviderNavigationViewState extends State<ProviderNavigationView> {
   }
 
   String _readableError(Object error) {
+    if (error is PlatformException) {
+      final code = error.code.toLowerCase();
+      final message = (error.message ?? '').toLowerCase();
+      if (code.contains('service') ||
+          message.contains('play services') ||
+          message.contains('google play') ||
+          message.contains('not available')) {
+        return 'Google Play Services est indisponible ou trop ancien sur cet appareil. '
+            'Ouvrez l’itinéraire dans Maps pour continuer.';
+      }
+    }
     final text = error.toString();
+    final lower = text.toLowerCase();
+    if (lower.contains('play services') ||
+        lower.contains('google play') ||
+        lower.contains('missingplugin')) {
+      return 'Google Play Services est indisponible sur cet appareil. '
+          'Ouvrez l’itinéraire dans Maps pour continuer.';
+    }
     return text.startsWith('Bad state: ')
         ? text.substring('Bad state: '.length)
         : 'Impossible de démarrer la navigation.';
@@ -869,54 +898,44 @@ class _ProviderNavigationViewState extends State<ProviderNavigationView> {
 
   @override
   Widget build(BuildContext context) {
+    if (_error != null) {
+      return MapFallback(
+        message: _error!,
+        latitude: widget.destinationLatitude,
+        longitude: widget.destinationLongitude,
+        label: widget.destinationTitle,
+        openDirections: true,
+        onRetry: () => unawaited(_retry()),
+      );
+    }
+
     return Stack(
       children: [
-        Positioned.fill(
-          child: navigation.GoogleMapsNavigationView(
-            onViewCreated: _onViewCreated,
-            initialMapType: navigation.MapType.normal,
-            initialMapColorScheme: navigation.MapColorScheme.light,
-            initialNavigationUIEnabledPreference:
-                navigation.NavigationUIEnabledPreference.automatic,
-            initialForceNightMode:
-                navigation.NavigationForceNightMode.forceDay,
-            initialMapToolbarEnabled: false,
-            initialZoomControlsEnabled: false,
+        // N’embarque le SDK natif qu’après init réussie : évite un crash
+        // au démarrage sur les appareils sans Play Services / Navigation.
+        if (_sessionInitialized)
+          Positioned.fill(
+            child: navigation.GoogleMapsNavigationView(
+              onViewCreated: _onViewCreated,
+              initialMapType: navigation.MapType.normal,
+              initialMapColorScheme: navigation.MapColorScheme.light,
+              initialNavigationUIEnabledPreference:
+                  navigation.NavigationUIEnabledPreference.automatic,
+              initialForceNightMode:
+                  navigation.NavigationForceNightMode.forceDay,
+              initialMapToolbarEnabled: false,
+              initialZoomControlsEnabled: false,
+            ),
+          )
+        else
+          const Positioned.fill(
+            child: ColoredBox(color: Color(0xFFF5F6FB)),
           ),
-        ),
         if (_busy)
           const Positioned.fill(
             child: ColoredBox(
               color: Color(0x66000000),
               child: Center(child: CircularProgressIndicator()),
-            ),
-          ),
-        if (_error != null)
-          Positioned.fill(
-            child: ColoredBox(
-              color: Colors.white,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.navigation_outlined,
-                        size: 48,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(_error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () => unawaited(_retry()),
-                        child: const Text('Réessayer'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ),
           ),
         if (_error == null) ...[

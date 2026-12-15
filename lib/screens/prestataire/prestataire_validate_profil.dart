@@ -154,8 +154,13 @@ class _PrestataireValidateProfilState extends State<PrestataireValidateProfil>
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Center(
+                  child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
@@ -209,7 +214,11 @@ class _PrestataireValidateProfilState extends State<PrestataireValidateProfil>
                 ),
               ),
             ],
-          ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -679,13 +688,10 @@ class _PrestataireDocumentsRefusesState
         Utilities().showMesage(context, 'success', 'validate_docs_sent'.tr());
         context.go(AppRoutes.prestataireValidation);
       } else {
-        final msg = (res.message?.toString().trim().isNotEmpty ?? false)
-            ? res.message
-            : 'validate_send_failed'.tr();
         Utilities().showMesage(
           context,
           'error',
-          msg ?? 'validate_send_failed_short'.tr(),
+          Utilities().userMessage(res.message, 'validate_send_failed'.tr()),
         );
       }
     } finally {

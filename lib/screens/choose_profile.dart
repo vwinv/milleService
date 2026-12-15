@@ -71,56 +71,51 @@ class _ChooseProfileState extends State<ChooseProfile> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
-              child: Text(
-                'choose_profile_question'.tr(),
-                style: const TextStyle(
-                  color: _navy,
-                  fontSize: 30,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(28, 22, 28, 16),
+                children: [
+                  Text(
+                    'choose_profile_question'.tr(),
+                    style: const TextStyle(
+                      color: _navy,
+                      fontSize: 30,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'choose_profile_subtitle'.tr(),
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  _ProfileCard(
+                    selected: _selected == UserProfileChoice.particulier,
+                    icon: Icons.home_outlined,
+                    title: 'choose_profile_particulier_title'.tr(),
+                    description: 'choose_profile_particulier_desc'.tr(),
+                    onTap: () => setState(
+                      () => _selected = UserProfileChoice.particulier,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _ProfileCard(
+                    selected: _selected == UserProfileChoice.prestataire,
+                    icon: Icons.handyman_outlined,
+                    title: 'choose_profile_prestataire_title'.tr(),
+                    description: 'choose_profile_prestataire_desc'.tr(),
+                    onTap: () => setState(
+                      () => _selected = UserProfileChoice.prestataire,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-              child: Text(
-                'choose_profile_subtitle'.tr(),
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: _ProfileCard(
-                selected: _selected == UserProfileChoice.particulier,
-                icon: Icons.home_outlined,
-                title: 'choose_profile_particulier_title'.tr(),
-                description: 'choose_profile_particulier_desc'.tr(),
-                onTap: () => setState(
-                  () => _selected = UserProfileChoice.particulier,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: _ProfileCard(
-                selected: _selected == UserProfileChoice.prestataire,
-                icon: Icons.handyman_outlined,
-                title: 'choose_profile_prestataire_title'.tr(),
-                description: 'choose_profile_prestataire_desc'.tr(),
-                onTap: () => setState(
-                  () => _selected = UserProfileChoice.prestataire,
-                ),
-              ),
-            ),
-            const Spacer(),
             Container(
               color: Colors.white,
               padding: EdgeInsets.fromLTRB(

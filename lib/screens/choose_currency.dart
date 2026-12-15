@@ -98,37 +98,40 @@ class _ChooseCurrencyState extends State<ChooseCurrency> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 18, 28, 8),
-              child: Text(
-                'settings_choose_currency'.tr(),
-                style: const TextStyle(
-                  color: _navy,
-                  fontSize: 28,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 0, 28, 18),
-              child: Text(
-                'settings_choose_currency_hint'.tr(),
-                style: const TextStyle(
-                  color: Color(0xFF8B8EA3),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  height: 1.35,
-                ),
-              ),
-            ),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(28, 0, 28, 16),
-                itemCount: AppCurrency.selectable.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                padding: const EdgeInsets.fromLTRB(28, 18, 28, 16),
+                itemCount: AppCurrency.selectable.length + 1,
+                separatorBuilder: (_, index) =>
+                    SizedBox(height: index == 0 ? 18 : 12),
                 itemBuilder: (context, index) {
-                  final option = AppCurrency.selectable[index];
+                  if (index == 0) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'settings_choose_currency'.tr(),
+                          style: const TextStyle(
+                            color: _navy,
+                            fontSize: 28,
+                            height: 1.15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'settings_choose_currency_hint'.tr(),
+                          style: const TextStyle(
+                            color: Color(0xFF8B8EA3),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  final option = AppCurrency.selectable[index - 1];
                   return _CurrencyCard(
                     symbol: option.symbol,
                     label: option.label,

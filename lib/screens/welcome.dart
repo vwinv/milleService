@@ -227,25 +227,33 @@ class _OnboardingPage extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    for (var i = 0; i < lines.length; i++)
-                      _TitleLine(
-                        text: lines[i].tr(),
-                        style: titleStyle,
-                        highlight: i == slide.highlightIndex,
-                        marker: marker,
-                      ),
-                    const SizedBox(height: 12),
-                    Text(
-                      slide.body.tr(),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 14.5,
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < lines.length; i++)
+                              _TitleLine(
+                                text: lines[i].tr(),
+                                style: titleStyle,
+                                highlight: i == slide.highlightIndex,
+                                marker: marker,
+                              ),
+                            const SizedBox(height: 12),
+                            Text(
+                              slide.body.tr(),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: muted,
+                                fontSize: 14.5,
+                                height: 1.4,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(_slides.length, (i) {
