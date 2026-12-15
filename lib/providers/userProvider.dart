@@ -292,12 +292,10 @@ class UserProvider extends ChangeNotifier {
   }
 
   Future<ResponseData> requestPasswordReset({
-    required String email,
     required String telephone,
   }) async {
     setLoading(true);
     final data = await authcontroller.requestPasswordReset(
-      email: email,
       telephone: telephone,
     );
     setLoading(false);
@@ -305,14 +303,12 @@ class UserProvider extends ChangeNotifier {
   }
 
   Future<ResponseData> confirmPasswordReset({
-    required String email,
     required String telephone,
     required String code,
     required String newPassword,
   }) async {
     setLoading(true);
     final data = await authcontroller.confirmPasswordReset(
-      email: email,
       telephone: telephone,
       code: code,
       newPassword: newPassword,
@@ -330,24 +326,47 @@ class UserProvider extends ChangeNotifier {
   }
 
   Future<void> loadUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString("token");
-    _Rtoken = prefs.getString("Rtoken");
-    final usr = prefs.getString("user");
-    _user = usr == null ? null : User.decode(usr);
-    final aboStr = prefs.getString("abonnement");
-    _applyAbonnementState(
-      aboStr == null ? null : Abonnement.decode(aboStr),
-    );
-    _avatarUrlOverride = prefs.getString("avatarUrl");
-    await _purgeInvalidAbonnementCache();
-    if (isPrestataire && _token != null && _token!.isNotEmpty) {
-      await syncPrestataireVerificationIfNeeded();
-      await syncPrestataireAbonnementIfNeeded();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _token = prefs.getString("token");
+      _Rtoken = prefs.getString("Rtoken");
+      final usr = prefs.getString("user");
+      try {
+        _user = usr == null ? null : User.decode(usr);
+      } catch (_) {
+        // Cache utilisateur corrompu : on repart déconnecté.
+        _user = null;
+        _token = null;
+        _Rtoken = null;
+      }
+      final aboStr = prefs.getString("abonnement");
+      try {
+        _applyAbonnementState(
+          aboStr == null ? null : Abonnement.decode(aboStr),
+        );
+      } catch (_) {
+        _applyAbonnementState(null);
+      }
+      _avatarUrlOverride = prefs.getString("avatarUrl");
+      await _purgeInvalidAbonnementCache();
+    } catch (_) {
+      // SharedPreferences inaccessible : on sort du splash quand même.
+    } finally {
+      // Le splash attend initialLoadDone : ne jamais le bloquer sur le réseau.
+      _initialLoadDone = true;
+      notifyListeners();
     }
-    _initialLoadDone = true;
-    notifyListeners();
-    await syncLiveLocationTracking();
+
+    // Sync API + GPS après le splash (backend Render peut être lent / froid).
+    if (isPrestataire && _token != null && _token!.isNotEmpty) {
+      try {
+        await syncPrestataireVerificationIfNeeded();
+        await syncPrestataireAbonnementIfNeeded();
+      } catch (_) {}
+    }
+    try {
+      await syncLiveLocationTracking();
+    } catch (_) {}
   }
 
   /// Suivi GPS en arrière-plan seulement s'il reste une prestation acceptée ou en cours.
