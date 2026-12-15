@@ -8,6 +8,7 @@ import 'package:milleservices/navigation/app_navigation.dart';
 import 'package:milleservices/providers/prestationsProvider.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/services/app_currency.dart';
+import 'package:milleservices/services/card_payment_availability.dart';
 import 'package:milleservices/services/utilities.dart';
 import 'package:milleservices/widgets/paiement_soft_pay_sheet.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
@@ -24,7 +25,8 @@ class PaiementRecapPage extends StatefulWidget {
   State<PaiementRecapPage> createState() => _PaiementRecapPageState();
 }
 
-class _PaiementRecapPageState extends State<PaiementRecapPage> {
+class _PaiementRecapPageState extends State<PaiementRecapPage>
+    with WidgetsBindingObserver {
   static const _navy = Color(0xFF020B51);
   static const _page = Color(0xFFF5F6FA);
   static const _cardBg = Colors.white;
@@ -42,10 +44,28 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
   /// Prestataire externe (TouchPay) : pas de choix Wave / OM / Free dans l'app.
   bool _externalCheckout = false;
 
+  /// Carte bancaire : visible seulement hors Sénégal, localisation activée.
+  bool _showCardPayment = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadPaymentConfig();
+    _refreshCardAvailability();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshCardAvailability();
+    }
   }
 
   Future<void> _loadPaymentConfig() async {
@@ -54,9 +74,22 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
     if (!mounted || !external) return;
     setState(() {
       _externalCheckout = true;
-      if (_method != 'card') _method = 'touchpay';
+      if (_method != 'card' || !_showCardPayment) _method = 'touchpay';
     });
   }
+
+  Future<void> _refreshCardAvailability() async {
+    final allowed = await CardPaymentAvailability.isAvailable();
+    if (!mounted) return;
+    setState(() {
+      _showCardPayment = allowed;
+      if (!allowed && _method == 'card') {
+        _method = _externalCheckout ? 'touchpay' : 'wave_sn';
+      }
+    });
+  }
+
+  String get _fallbackMethod => _externalCheckout ? 'touchpay' : 'wave_sn';
 
   double get _montant {
     final work = widget.prestation.montantPrestations;
@@ -71,7 +104,10 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       AppCurrency.formatFromXof(value, withSymbol: withCurrency);
 
   Future<void> _onConfirm() async {
-    if (_busy) return;
+    if (_busy) {
+      Utilities().showMesage(context, 'infos', 'Veuillez patienter.');
+      return;
+    }
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -88,6 +124,16 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
         context,
         'error',
         'pay_recap_amount_unavailable'.tr(),
+      );
+      return;
+    }
+
+    if (_method == 'card' && !_showCardPayment) {
+      setState(() => _method = _fallbackMethod);
+      Utilities().showMesage(
+        context,
+        'error',
+        'pay_recap_paydunya_unavailable'.tr(),
       );
       return;
     }
@@ -111,9 +157,10 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
         Utilities().showMesage(
           context,
           'error',
-          init.message?.toString().isNotEmpty == true
-              ? init.message.toString()
-              : 'deroulement_mark_paid_error'.tr(),
+          Utilities().userMessage(
+            init.message,
+            'deroulement_mark_paid_error'.tr(),
+          ),
         );
         return;
       }
@@ -236,7 +283,11 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
         ),
       );
 
-      if (!mounted || paid != true) return;
+      if (!mounted) return;
+      if (paid != true) {
+        Utilities().showMesage(context, 'infos', 'Paiement annulé.');
+        return;
+      }
 
       Utilities().showMesage(
         context,
@@ -263,9 +314,10 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       Utilities().showMesage(
         context,
         'error',
-        init.message?.toString().isNotEmpty == true
-            ? init.message.toString()
-            : 'pay_recap_stripe_unavailable'.tr(),
+        Utilities().userMessage(
+          init.message,
+          'pay_recap_stripe_unavailable'.tr(),
+        ),
       );
       return false;
     }
@@ -301,6 +353,7 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
       if (!mounted) return false;
       final code = e.error.code;
       if (code == FailureCode.Canceled) {
+        Utilities().showMesage(context, 'infos', 'Paiement annulé.');
         return false;
       }
       Utilities().showMesage(
@@ -639,22 +692,24 @@ class _PaiementRecapPageState extends State<PaiementRecapPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  _methodTile(
-                    id: 'card',
-                    label: 'pay_recap_method_card'.tr(),
-                    badge: _brandBadge(
-                      bg: _navy,
-                      child: const Text(
-                        'CB',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
+                  if (_showCardPayment) ...[
+                    const SizedBox(height: 10),
+                    _methodTile(
+                      id: 'card',
+                      label: 'pay_recap_method_card'.tr(),
+                      badge: _brandBadge(
+                        bg: _navy,
+                        child: const Text(
+                          'CB',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
