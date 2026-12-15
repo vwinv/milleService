@@ -98,15 +98,23 @@ class Authcontroller {
 
       print("response: ${response.data}");
 
-      ResponseData finalResponse = ResponseData.fromJson({
-        "success": response.data['success'],
-        "data": response.data['data'],
-        "message": response.data["message"] ?? "Erreur serveur",
-        "emailNotVerified": response.data["emailNotVerified"] ?? "null",
-        "status": response.statusCode,
-      });
+      final raw = response.data;
+      final parsed = ResponseData.fromJson(raw is Map ? raw : <String, dynamic>{});
+      final status = response.statusCode ?? 500;
+      final failed = status >= 400 || parsed.success != true;
+      final message = failed
+          ? Utilities().userMessage(parsed.message, 'Connexion impossible.')
+          : cleanApiMessage(parsed.message);
 
-      return finalResponse;
+      return ResponseData(
+        success: !failed,
+        data: parsed.data ?? raw,
+        message: message,
+        emailNotVerified: raw is Map
+            ? (raw['emailNotVerified'] ?? parsed.emailNotVerified ?? false)
+            : false,
+        status: status,
+      );
     } on DioException catch (e) {
       print("DioException: $e");
       // ⚠️ Erreur côté backend (ex: 400, 401, 500)
@@ -122,13 +130,13 @@ class Authcontroller {
       } else {
         print(e.response);
         // 🚨 Problème réseau (timeout, pas d’internet, etc.)
-        ResponseData finalResponse = ResponseData.fromJson({
-          "success": false,
-          "data": [],
-          "status": 500,
-          "message": e.response?.data["message"] ?? "Erreur serveur",
-        });
-        return finalResponse;
+        return ResponseData(
+          success: false,
+          data: [],
+          status: 500,
+          message: _networkErrorMessageForUser(e),
+          emailNotVerified: false,
+        );
       }
     } catch (e) {
       // 🚨 Autres erreurs imprévues
@@ -520,7 +528,6 @@ class Authcontroller {
   }
 
   Future<ResponseData> requestPasswordReset({
-    required String email,
     required String telephone,
   }) async {
     try {
@@ -539,7 +546,6 @@ class Authcontroller {
       final response = await dio.post(
         "/auth/forgot-password/request",
         data: jsonEncode({
-          "email": email.trim(),
           "telephone": telephone.trim(),
         }),
         options: Options(headers: {"Content-Type": "application/json"}),
@@ -594,7 +600,6 @@ class Authcontroller {
   }
 
   Future<ResponseData> confirmPasswordReset({
-    required String email,
     required String telephone,
     required String code,
     required String newPassword,
@@ -615,7 +620,6 @@ class Authcontroller {
       final response = await dio.post(
         "/auth/forgot-password/confirm",
         data: jsonEncode({
-          "email": email.trim(),
           "telephone": telephone.trim(),
           "code": code.trim(),
           "newPassword": newPassword,

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:milleservices/models/response.dart';
 import 'package:milleservices/services/app_commission.dart';
 import 'package:milleservices/services/fcm_debug_log.dart';
 import 'package:milleservices/services/navigation.dart';
@@ -82,14 +83,31 @@ class Utilities {
   String? translatorSubscriptionKey; // À renseigner par l'intégrateur.
   String? translatorRegion; // ex: "francecentral"
 
-  void showMesage(context, String type, String message) {
-    final BuildContext ctx = context as BuildContext;
-    final text = message.trim();
-    if (text.isEmpty) return;
+  /// Message utilisateur : ignore « OK », une chaîne vide, et reprend [fallback].
+  String userMessage(dynamic raw, String fallback) {
+    final text = cleanApiMessage(raw);
+    if (text.isNotEmpty) return text;
+    final safeFallback = fallback.trim();
+    return safeFallback.isEmpty ? 'Une erreur est survenue. Réessayez.' : safeFallback;
+  }
 
-    final messenger = ScaffoldMessenger.maybeOf(ctx);
+  void showMesage(context, String type, dynamic message) {
+    final BuildContext ctx = context as BuildContext;
+    final kind = type == 'info' ? 'infos' : type;
+    var text = cleanApiMessage(message);
+    if (text.isEmpty) {
+      text = kind == 'success'
+          ? 'Opération réussie.'
+          : kind == 'infos'
+          ? 'Information.'
+          : 'Une erreur est survenue. Réessayez.';
+    }
+
+    final messenger = ScaffoldMessenger.maybeOf(ctx) ??
+        ScaffoldMessenger.maybeOf(
+          NavigationService.navigatorKey.currentContext ?? ctx,
+        );
     if (messenger == null) {
-      // Contexte trop haut dans l'arbre; ignorer silencieusement
       print('Utilities: Aucun ScaffoldMessenger trouvé, message ignoré: $text');
       return;
     }
@@ -115,9 +133,9 @@ class Utilities {
             fontWeight: FontWeight.w500,
           ),
         ),
-        backgroundColor: type == "success"
+        backgroundColor: kind == "success"
             ? Color(0XFF3FC823)
-            : (type == "infos"
+            : (kind == "infos"
                   ? Color.fromARGB(255, 55, 142, 255)
                   : Color(0XFFFF0606)),
         // Une SnackBar flottante peut être positionnée hors écran lorsque le

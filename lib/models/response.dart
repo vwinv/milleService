@@ -23,10 +23,19 @@ class ResponseData {
   // ignore: missing_return
 
   factory ResponseData.fromJson(dynamic json) {
+    if (json is! Map) {
+      return ResponseData(
+        success: false,
+        data: json,
+        message: '',
+        status: null,
+        emailNotVerified: false,
+      );
+    }
     return ResponseData(
       success: json['success'] ?? false,
       data: json['data'],
-      message: json['message'] ?? '',
+      message: readableApiMessage(json),
       status: json["status"],
       emailNotVerified: json["emailNotVerified"],
       errors: json["errors"],
@@ -39,4 +48,46 @@ class ResponseData {
     'message': data.message,
     'status': data.status,
   };
+}
+
+/// Message affichable. Ignore les statuts techniques du type « OK ».
+String readableApiMessage(dynamic json) {
+  if (json is! Map) return cleanApiMessage(json);
+  final data = json['data'];
+  final inner = data is Map ? cleanApiMessage(data['message']) : '';
+  if (inner.isNotEmpty) return inner;
+  final errors = cleanApiMessage(json['errors']);
+  if (errors.isNotEmpty) return errors;
+  return cleanApiMessage(json['message']);
+}
+
+String cleanApiMessage(dynamic raw) {
+  final text = stringifyApiMessage(raw);
+  if (text.isEmpty || isGenericApiMessage(text)) return '';
+  return text;
+}
+
+bool isGenericApiMessage(String text) {
+  final value = text.trim().toLowerCase();
+  return value == 'ok' ||
+      value == 'success' ||
+      value == 'created' ||
+      value == 'true';
+}
+
+String stringifyApiMessage(dynamic raw) {
+  if (raw == null) return '';
+  if (raw is String) return raw.trim();
+  if (raw is List) {
+    return raw
+        .map(stringifyApiMessage)
+        .where((part) => part.isNotEmpty)
+        .join('\n');
+  }
+  if (raw is Map) {
+    final nested = stringifyApiMessage(raw['message']);
+    if (nested.isNotEmpty) return nested;
+    return '';
+  }
+  return raw.toString().trim();
 }

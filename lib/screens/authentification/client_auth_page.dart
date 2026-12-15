@@ -201,8 +201,7 @@ class _ClientAuthPageState extends State<ClientAuthPage> {
       AppNavigation.continueAfterAuth(context);
       return;
     }
-    final message = res.message?.toString().trim() ?? '';
-    _error(message.isEmpty ? 'login_failed'.tr() : message);
+    _error(Utilities().userMessage(res.message, 'login_failed'.tr()));
   }
 
   Future<void> _register() async {
@@ -280,8 +279,7 @@ class _ClientAuthPageState extends State<ClientAuthPage> {
         AppNavigation.continueAfterAuth(context);
         return;
       }
-      final message = res.message?.toString().trim() ?? '';
-      _error(message.isEmpty ? 'signup_failed'.tr() : message);
+      _error(Utilities().userMessage(res.message, 'signup_failed'.tr()));
     } catch (_) {
       if (!mounted) return;
       _error('signup_failed'.tr());

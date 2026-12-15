@@ -22,7 +22,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   static const _muted = Color(0xFF8B8EA3);
   static const _field = Color(0xFFF3F5FA);
 
-  final _email = TextEditingController();
   final _phone = TextEditingController();
   final _code = TextEditingController();
   final _password = TextEditingController();
@@ -32,6 +31,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _userPickedCountry = false;
   /// 0 = demande OTP, 1 = code + nouveau mot de passe
   int _step = 0;
+  String? _feedback;
+  bool _feedbackOk = false;
 
   @override
   void initState() {
@@ -53,7 +54,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   void dispose() {
     _phone.removeListener(_formatPhone);
-    _email.dispose();
     _phone.dispose();
     _code.dispose();
     _password.dispose();
@@ -115,9 +115,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return _groupLoose('0' * _country.max);
   }
 
-  void _error(String message) {
-    Utilities().showMesage(context, 'error', message);
+  void _show(String type, String message) {
+    final text = Utilities().userMessage(
+      message,
+      type == 'success'
+          ? 'Opération réussie.'
+          : 'Une erreur est survenue. Réessayez.',
+    );
+    if (mounted) {
+      setState(() {
+        _feedback = text;
+        _feedbackOk = type == 'success';
+      });
+    }
+    Utilities().showMesage(context, type, text);
   }
+
+  void _error(String message) => _show('error', message);
 
   Future<void> _openCountries() async {
     final selected = await showPhoneCountryPicker(context);
@@ -131,46 +145,39 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   Future<void> _requestCode() async {
     final users = context.read<UserProvider>();
-    if (users.isLoading) return;
-    final email = _email.text.trim();
+    if (users.isLoading) {
+      _error('Veuillez patienter.');
+      return;
+    }
     final phone = _internationalNumber();
-    if (email.isEmpty) {
-      _error('signup_email_required'.tr());
-      return;
-    }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      _error('edit_email_invalid'.tr());
-      return;
-    }
     if (phone == null) {
       _error('auth_phone_invalid'.tr());
       return;
     }
 
-    final res = await users.requestPasswordReset(
-      email: email,
-      telephone: phone,
-    );
+    final res = await users.requestPasswordReset(telephone: phone);
     if (!mounted) return;
-    final message = res.message?.toString().trim() ?? '';
-    Utilities().showMesage(
-      context,
-      res.success == true ? 'success' : 'error',
-      message.isNotEmpty
-          ? message
-          : (res.success == true
-                ? 'Un code a été envoyé par SMS.'
-                : 'forgot_failed'.tr()),
+    final ok = res.success == true;
+    _show(
+      ok ? 'success' : 'error',
+      Utilities().userMessage(
+        res.message,
+        ok
+            ? 'Un code a été envoyé par SMS.'
+            : 'Impossible d’envoyer le code. Réessayez.',
+      ),
     );
-    if (res.success == true) {
+    if (ok) {
       setState(() => _step = 1);
     }
   }
 
   Future<void> _confirmReset() async {
     final users = context.read<UserProvider>();
-    if (users.isLoading) return;
-    final email = _email.text.trim();
+    if (users.isLoading) {
+      _error('Veuillez patienter.');
+      return;
+    }
     final phone = _internationalNumber();
     final code = _code.text.trim();
     if (phone == null) {
@@ -191,23 +198,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
 
     final res = await users.confirmPasswordReset(
-      email: email,
       telephone: phone,
       code: code,
       newPassword: _password.text,
     );
     if (!mounted) return;
-    final message = res.message?.toString().trim() ?? '';
-    Utilities().showMesage(
-      context,
-      res.success == true ? 'success' : 'error',
-      message.isNotEmpty
-          ? message
-          : (res.success == true
-                ? 'forgot_success'.tr()
-                : 'forgot_failed'.tr()),
+    final ok = res.success == true;
+    _show(
+      ok ? 'success' : 'error',
+      Utilities().userMessage(
+        res.message,
+        ok ? 'forgot_success'.tr() : 'forgot_failed'.tr(),
+      ),
     );
-    if (res.success == true) AppNavigation.pop(context);
+    if (ok) AppNavigation.pop(context);
   }
 
   @override
@@ -277,7 +281,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const SizedBox(height: 8),
                 Text(
                   _step == 0
-                      ? 'Entrez votre e-mail et téléphone pour recevoir un code par SMS.'
+                      ? 'Entrez votre téléphone pour recevoir un code par SMS.'
                       : 'Saisissez le code reçu, puis votre nouveau mot de passe.',
                   style: const TextStyle(
                     color: _muted,
@@ -295,13 +299,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                   child: Column(
                     children: [
-                      _box(
-                        controller: _email,
-                        hint: 'signup_email_placeholder'.tr(),
-                        icon: Icons.mail_outline,
-                        keyboard: TextInputType.emailAddress,
-                      ),
-                      const SizedBox(height: 10),
                       _phoneBox(),
                       if (_step == 1) ...[
                         const SizedBox(height: 10),
@@ -333,6 +330,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ],
                   ),
                 ),
+                if (_feedback != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _feedback!,
+                    style: TextStyle(
+                      color: _feedbackOk
+                          ? const Color(0xFF1B8F3A)
+                          : const Color(0xFFD21F1F),
+                      fontSize: 14,
+                      height: 1.35,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
                 if (_step == 1) ...[
                   const SizedBox(height: 10),
                   TextButton(
