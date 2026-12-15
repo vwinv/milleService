@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 class SizeConfig {
   static MediaQueryData _mediaQueryData = const MediaQueryData();
+  static MediaQueryData _deviceMediaQuery = const MediaQueryData();
   static double screenWidth = 0.0;
   static double screenHeight = 0.0;
   static double blockSizeHorizontal = 0.0;
@@ -13,8 +14,17 @@ class SizeConfig {
   static double safeAreaHorizontal = 0.0;
   static double safeAreaVertical = 0.0;
 
+  /// Taille réelle de l'appareil, avant le cadre tablette ou la réduction Android.
+  static void rememberDevice(MediaQueryData media) {
+    _deviceMediaQuery = media;
+  }
+
   void init(BuildContext context) {
-    _mediaQueryData = MediaQuery.of(context);
+    apply(MediaQuery.of(context));
+  }
+
+  static void apply(MediaQueryData media) {
+    _mediaQueryData = media;
     screenWidth = _mediaQueryData.size.width;
     screenHeight = _mediaQueryData.size.height;
     safeAreaHorizontal =
@@ -26,30 +36,37 @@ class SizeConfig {
     safeBlockVertical = (screenHeight - safeAreaVertical) / 100;
   }
 
-  // Détection tablette basée sur shortestSide
+  // Détection tablette basée sur la taille réelle de l'appareil.
   static bool isTablet() {
-    return _mediaQueryData.size.shortestSide >= 600;
+    final size = _deviceMediaQuery.size == Size.zero
+        ? _mediaQueryData.size
+        : _deviceMediaQuery.size;
+    return size.shortestSide >= 600;
   }
 
   // Option diagonale plus précise (facultatif)
   static bool isTabletByDiagonal() {
+    final media = _deviceMediaQuery.size == Size.zero
+        ? _mediaQueryData
+        : _deviceMediaQuery;
     final diagonalInInches =
         sqrt(
-          pow(screenWidth / _mediaQueryData.devicePixelRatio, 2) +
-              pow(screenHeight / _mediaQueryData.devicePixelRatio, 2),
+          pow(media.size.width / media.devicePixelRatio, 2) +
+              pow(media.size.height / media.devicePixelRatio, 2),
         ) /
         160;
     return diagonalInInches >= 7;
   }
 
-  // Retourne une taille de texte adaptée pour les tablettes
-  // Sur tablette, on réduit la taille pour éviter que les textes soient trop gros
+  /// Les tailles viennent déjà de la largeur de mise en page.
+  /// Sur tablette, le cadre garde cette largeur proche du téléphone.
   static double fontSize(double phoneSize) {
-    if (isTablet()) {
-      // Sur tablette, on réduit d'environ 25-30% pour garder une taille lisible mais plus grande
-      // Facteur augmenté de 0.6 à 0.75 pour des textes plus grands sur iPad
-      return phoneSize * 0.75;
-    }
-    return phoneSize;
+    if (screenWidth <= 0) return phoneSize;
+    if (screenWidth <= 480) return phoneSize;
+    if (!isTablet()) return phoneSize;
+    final scaled = phoneSize * (390 / screenWidth);
+    if (scaled < phoneSize * 0.9) return phoneSize * 0.9;
+    if (scaled > phoneSize) return phoneSize;
+    return scaled;
   }
 }

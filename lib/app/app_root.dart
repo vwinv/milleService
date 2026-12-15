@@ -18,6 +18,7 @@ import 'package:milleservices/services/app_version_check.dart';
 import 'package:milleservices/services/fcm_debug_log.dart';
 import 'package:milleservices/controllers/notificationController.dart';
 import 'package:milleservices/services/notificationService.dart';
+import 'package:milleservices/widgets/app_responsive_frame.dart';
 import 'package:milleservices/widgets/keyboard_dismiss.dart';
 import 'package:provider/provider.dart';
 
@@ -148,6 +149,7 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
         ).copyWith(surface: Colors.white),
         scaffoldBackgroundColor: Colors.white,
         canvasColor: Colors.white,
+        // Police système si Poppins n'est pas déjà en cache (pas de fetch réseau).
         fontFamily: GoogleFonts.poppins().fontFamily,
         textTheme: GoogleFonts.poppinsTextTheme(),
         primaryTextTheme: GoogleFonts.poppinsTextTheme(),
@@ -159,9 +161,12 @@ class _AppRootState extends State<AppRoot> with WidgetsBindingObserver {
       builder: (context, child) {
         final content = child ?? const SizedBox.shrink();
         return KeyboardDismissOnTap(
-          child: !kIsWeb && Platform.isAndroid
-              ? WithForegroundTask(child: content)
-              : content,
+          child: AppResponsiveFrame(
+            router: router,
+            child: !kIsWeb && Platform.isAndroid
+                ? WithForegroundTask(child: content)
+                : content,
+          ),
         );
       },
     );

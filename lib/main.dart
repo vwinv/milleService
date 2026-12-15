@@ -1,9 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/providers/prestatairesProvider.dart';
@@ -26,7 +28,11 @@ Future<void> main() async {
     debugPaintLayerBordersEnabled = false;
     return true;
   }());
-  FlutterForegroundTask.initCommunicationPort();
+  // Évite un blocage au démarrage si fonts.gstatic.com est lent / inaccessible.
+  GoogleFonts.config.allowRuntimeFetching = false;
+  if (!kIsWeb) {
+    FlutterForegroundTask.initCommunicationPort();
+  }
   await EasyLocalization.ensureInitialized();
   await AppCurrency.load();
 
