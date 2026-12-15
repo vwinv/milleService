@@ -102,9 +102,7 @@ class _PrestationAvisSheetState extends State<PrestationAvisSheet> {
       Utilities().showMesage(
         context,
         'error',
-        res.message?.toString().isNotEmpty == true
-            ? res.message.toString()
-            : 'deroulement_rate_error'.tr(),
+        Utilities().userMessage(res.message, 'deroulement_rate_error'.tr()),
       );
       return;
     }

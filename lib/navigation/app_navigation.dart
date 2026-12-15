@@ -8,6 +8,8 @@ import 'package:milleservices/providers/userProvider.dart';
 import 'package:milleservices/router/app_redirect.dart';
 import 'package:milleservices/router/app_routes.dart';
 import 'package:milleservices/router/route_extras.dart';
+import 'package:milleservices/services/navigation.dart';
+import 'package:milleservices/services/utilities.dart';
 import 'package:provider/provider.dart';
 
 /// API de navigation métier (go_router).
@@ -60,6 +62,12 @@ abstract final class AppNavigation {
   /// Déconnexion. Le parcours du premier lancement (introduction, langue, profil) reste en mémoire.
   static Future<void> signOut(BuildContext context) async {
     await context.read<UserProvider>().logout();
+    final ctx = context.mounted
+        ? context
+        : NavigationService.navigatorKey.currentContext;
+    if (ctx != null && ctx.mounted) {
+      Utilities().showMesage(ctx, 'success', 'Vous êtes déconnecté.');
+    }
   }
 
   /// Accueil après déconnexion, ou suite du premier lancement s'il n'est pas terminé.

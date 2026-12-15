@@ -429,6 +429,11 @@ class _PrestataireUploadDocumentsState extends State<PrestataireUploadDocuments>
     if (pending.isEmpty) {
       if (userProvider.hasAllRequiredPrestataireDocuments ||
           _hasRequiredLocally) {
+        Utilities().showMesage(
+          context,
+          'success',
+          'Vos documents sont déjà enregistrés.',
+        );
         _leaveToActivation();
         return;
       }
@@ -511,9 +516,7 @@ class _PrestataireUploadDocumentsState extends State<PrestataireUploadDocuments>
         Utilities().showMesage(
           context,
           'error',
-          res.message?.toString().trim().isNotEmpty == true
-              ? res.message.toString()
-              : 'Envoi impossible',
+          Utilities().userMessage(res.message, 'Envoi impossible'),
         );
       }
     } finally {

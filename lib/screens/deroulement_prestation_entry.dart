@@ -110,12 +110,9 @@ class _DeroulementPrestationEntryState extends State<DeroulementPrestationEntry>
       return;
     }
 
-    final msg = res.message?.toString().trim();
     setState(() {
       _loading = false;
-      _error = (msg != null && msg.isNotEmpty)
-          ? msg
-          : 'Prestation introuvable.';
+      _error = Utilities().userMessage(res.message, 'Prestation introuvable.');
     });
   }
 

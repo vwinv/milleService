@@ -110,9 +110,10 @@ class _PaiementRecapEntryState extends State<PaiementRecapEntry> {
 
     setState(() {
       _loading = false;
-      _error = res.message?.toString().trim().isNotEmpty == true
-          ? res.message.toString()
-          : 'Prestation introuvable pour le paiement.';
+      _error = Utilities().userMessage(
+        res.message,
+        'Prestation introuvable pour le paiement.',
+      );
     });
   }
 

@@ -3112,9 +3112,7 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
       Utilities().showMesage(
         context,
         'error',
-        res.message?.toString().isNotEmpty == true
-            ? res.message.toString()
-            : 'deroulement_cancel_error'.tr(),
+        Utilities().userMessage(res.message, 'deroulement_cancel_error'.tr()),
       );
       return;
     }
@@ -3134,16 +3132,30 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
           });
         }
       } catch (_) {
-        if (mounted) setState(() => _cancelling = false);
+        if (mounted) {
+          setState(() => _cancelling = false);
+          Utilities().showMesage(
+            context,
+            'error',
+            'deroulement_cancel_error'.tr(),
+          );
+        }
+        return;
       }
     } else if (mounted) {
       setState(() => _cancelling = false);
+    }
+    if (mounted) {
+      Utilities().showMesage(context, 'success', 'La prestation a été annulée.');
     }
     await provider.fetchPrestationOnceAndEmit(prestation.id, token);
   }
 
   Future<void> _onArriveADestination(Prestation prestation) async {
-    if (_backendBusy) return;
+    if (_backendBusy) {
+      Utilities().showMesage(context, 'infos', 'Veuillez patienter.');
+      return;
+    }
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -3165,9 +3177,7 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
         Utilities().showMesage(
           context,
           'error',
-          res.message?.isNotEmpty == true
-              ? res.message!
-              : 'deroulement_start_error'.tr(),
+          Utilities().userMessage(res.message, 'deroulement_start_error'.tr()),
         );
         return;
       }
@@ -3212,7 +3222,10 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
   }
 
   Future<void> _onTerminerPrestation(Prestation prestation) async {
-    if (_backendBusy) return;
+    if (_backendBusy) {
+      Utilities().showMesage(context, 'infos', 'Veuillez patienter.');
+      return;
+    }
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
     if (token == null || token.isEmpty) {
@@ -3234,9 +3247,7 @@ class _DeroulementPrestationState extends State<DeroulementPrestation> {
         Utilities().showMesage(
           context,
           'error',
-          res.message?.isNotEmpty == true
-              ? res.message!
-              : 'deroulement_finish_error'.tr(),
+          Utilities().userMessage(res.message, 'deroulement_finish_error'.tr()),
         );
         return;
       }

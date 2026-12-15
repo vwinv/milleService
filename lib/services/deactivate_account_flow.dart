@@ -67,9 +67,10 @@ Future<void> confirmAndDeactivateAccount(BuildContext context) async {
     Utilities().showMesage(
       context,
       'error',
-      res.message?.toString().isNotEmpty == true
-          ? res.message.toString()
-          : 'profil_delete_account_failed'.tr(),
+      Utilities().userMessage(
+        res.message,
+        'profil_delete_account_failed'.tr(),
+      ),
     );
   }
 }

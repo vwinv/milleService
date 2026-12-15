@@ -81,6 +81,13 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
           _notificationsEnabled = enabled;
           _loading = false;
         });
+        if (initial) {
+          Utilities().showMesage(
+            context,
+            'error',
+            'Connectez-vous pour voir vos notifications.',
+          );
+        }
         return;
       }
       final res = await _dio.get(
@@ -113,9 +120,10 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
         Utilities().showMesage(
           context,
           'error',
-          raw is Map && raw['message'] is String
-              ? raw['message'] as String
-              : 'notif_load_error'.tr(),
+          Utilities().userMessage(
+            raw is Map ? raw['message'] : null,
+            'notif_load_error'.tr(),
+          ),
         );
       }
     } catch (_) {
@@ -146,7 +154,14 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
   Future<void> _markAll() async {
     if (_unreadCount == 0 || _marking) return;
     final token = context.read<UserProvider>().token;
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Connectez-vous pour mettre à jour vos notifications.',
+      );
+      return;
+    }
     final previous = _items.map((n) => n.read).toList();
     setState(() {
       _marking = true;
@@ -174,6 +189,13 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
     setState(() => _marking = false);
     if (ok) {
       await _syncAppBadge();
+      if (mounted) {
+        Utilities().showMesage(
+          context,
+          'success',
+          'Notifications marquées comme lues.',
+        );
+      }
       return;
     }
     setState(() {
@@ -189,9 +211,17 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
     final token = context.read<UserProvider>().token;
     setState(() => item.read = true);
     await _syncAppBadge();
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      if (mounted) setState(() => item.read = false);
+      Utilities().showMesage(
+        context,
+        'error',
+        'Connectez-vous pour mettre à jour vos notifications.',
+      );
+      return;
+    }
     try {
-      await _dio.patch(
+      final res = await _dio.patch(
         '/notifications/${item.id}/read',
         options: Options(
           headers: {
@@ -201,7 +231,27 @@ class _NotificationListScreenState extends State<NotificationListScreen> {
           validateStatus: (status) => status != null && status < 500,
         ),
       );
-    } catch (_) {}
+      final failed = res.statusCode == null || res.statusCode! >= 400;
+      if (failed && mounted) {
+        setState(() => item.read = false);
+        Utilities().showMesage(
+          context,
+          'error',
+          Utilities().userMessage(
+            res.data is Map ? (res.data as Map)['message'] : null,
+            'Impossible de marquer la notification comme lue.',
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => item.read = false);
+      Utilities().showMesage(
+        context,
+        'error',
+        'Impossible de marquer la notification comme lue.',
+      );
+    }
   }
 
   Future<void> _onTap(_Notif item) async {

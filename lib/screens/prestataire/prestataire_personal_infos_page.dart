@@ -113,7 +113,14 @@ class _PrestatairePersonalInfosPageState
     if (_uploading || _saving) return;
     final users = context.read<UserProvider>();
     final token = users.token;
-    if (token == null) return;
+    if (token == null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
     try {
       final picked = await ImageHelper.pickImageWithChoice(
         context,
@@ -154,9 +161,7 @@ class _PrestatairePersonalInfosPageState
       Utilities().showMesage(
         context,
         'error',
-        res.message?.toString().trim().isNotEmpty == true
-            ? res.message!
-            : 'presta_upload_failed'.tr(),
+        Utilities().userMessage(res.message, 'presta_upload_failed'.tr()),
       );
     } catch (_) {
       if (!mounted) return;
@@ -167,7 +172,18 @@ class _PrestatairePersonalInfosPageState
 
   Future<void> _save() async {
     final users = context.read<UserProvider>();
-    if (users.user == null || _saving || _uploading) return;
+    if (_saving || _uploading) {
+      Utilities().showMesage(context, 'infos', 'Veuillez patienter.');
+      return;
+    }
+    if (users.user == null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
     final prenom = _prenom.text.trim();
     final nom = _nom.text.trim();
     final fullName = '$prenom $nom'.trim();
@@ -223,9 +239,7 @@ class _PrestatairePersonalInfosPageState
         Utilities().showMesage(
           context,
           'error',
-          res.message?.toString().trim().isNotEmpty == true
-              ? res.message!
-              : 'presta_operation_failed'.tr(),
+          Utilities().userMessage(res.message, 'presta_operation_failed'.tr()),
         );
       }
     } finally {

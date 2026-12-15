@@ -397,7 +397,10 @@ class _PrestataireHomePageState extends State<PrestataireHomePage> {
   }
 
   Future<void> _toggleDisponible(bool value) async {
-    if (_togglingDisponible) return;
+    if (_togglingDisponible) {
+      Utilities().showMesage(context, 'infos', 'Veuillez patienter.');
+      return;
+    }
     setState(() => _togglingDisponible = true);
     final res = await context.read<UserProvider>().setPrestataireDisponible(
       value,
@@ -408,9 +411,16 @@ class _PrestataireHomePageState extends State<PrestataireHomePage> {
       Utilities().showMesage(
         context,
         'error',
-        (res.message?.toString().trim().isNotEmpty ?? false)
-            ? res.message!
-            : 'presta_disponibilite_failed'.tr(),
+        Utilities().userMessage(
+          res.message,
+          'presta_disponibilite_failed'.tr(),
+        ),
+      );
+    } else {
+      Utilities().showMesage(
+        context,
+        'success',
+        value ? 'Vous êtes disponible.' : 'Vous êtes indisponible.',
       );
     }
   }

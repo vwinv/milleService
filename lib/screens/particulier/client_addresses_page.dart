@@ -52,7 +52,14 @@ class _ClientAddressesPageState extends State<ClientAddressesPage> {
   Future<void> _load() async {
     final token = _token;
     if (token == null || token.isEmpty) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+        Utilities().showMesage(
+          context,
+          'error',
+          'Connectez-vous pour voir vos adresses.',
+        );
+      }
       return;
     }
     final res = await _controller.listAdresses(token);
@@ -62,9 +69,7 @@ class _ClientAddressesPageState extends State<ClientAddressesPage> {
       Utilities().showMesage(
         context,
         'error',
-        res.message?.toString().isNotEmpty == true
-            ? res.message.toString()
-            : 'addresses_load_error'.tr(),
+        Utilities().userMessage(res.message, 'addresses_load_error'.tr()),
       );
       return;
     }
@@ -111,7 +116,14 @@ class _ClientAddressesPageState extends State<ClientAddressesPage> {
   Future<void> _select(_SavedAddress item) async {
     if (item.selected || _selectingId != null) return;
     final token = _token;
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Connectez-vous pour choisir une adresse.',
+      );
+      return;
+    }
     setState(() => _selectingId = item.id);
     final res = await _controller.selectAdresse(token, item.id);
     if (!mounted) return;
@@ -120,14 +132,13 @@ class _ClientAddressesPageState extends State<ClientAddressesPage> {
       Utilities().showMesage(
         context,
         'error',
-        res.message?.toString().isNotEmpty == true
-            ? res.message.toString()
-            : 'addresses_load_error'.tr(),
+        Utilities().userMessage(res.message, 'addresses_load_error'.tr()),
       );
       return;
     }
     final items = _parse(res.data);
     setState(() => _items = items);
+    Utilities().showMesage(context, 'success', 'Adresse sélectionnée.');
     await _syncSelected(items);
   }
 
@@ -372,7 +383,14 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
       return;
     }
     final token = context.read<UserProvider>().token;
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Connectez-vous pour enregistrer une adresse.',
+      );
+      return;
+    }
     setState(() => _saving = true);
     final res = await UserController.instance.addAdresse(
       token,
@@ -383,15 +401,14 @@ class _AddAddressSheetState extends State<_AddAddressSheet> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (res.success == true) {
+      Utilities().showMesage(context, 'success', 'Adresse enregistrée.');
       Navigator.of(context).pop(true);
       return;
     }
     Utilities().showMesage(
       context,
       'error',
-      res.message?.toString().isNotEmpty == true
-          ? res.message.toString()
-          : 'addresses_load_error'.tr(),
+      Utilities().userMessage(res.message, 'addresses_load_error'.tr()),
     );
   }
 

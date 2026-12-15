@@ -869,7 +869,14 @@ class _EditInfosState extends State<EditInfos> {
   Future<void> _saveInfos() async {
     final userProvider = context.read<UserProvider>();
     final user = userProvider.user;
-    if (user == null) return;
+    if (user == null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
 
     final email = _emailController.text.trim();
     if ((user.role ?? '') != 'PRESTATAIRE' &&
@@ -942,7 +949,10 @@ class _EditInfosState extends State<EditInfos> {
         Utilities().showMesage(
           context,
           'error',
-          res.message ?? "Échec de la mise à jour des informations.",
+          Utilities().userMessage(
+            res.message,
+            "Échec de la mise à jour des informations.",
+          ),
         );
       }
     } finally {
@@ -1037,7 +1047,14 @@ class _EditInfosState extends State<EditInfos> {
   Future<void> _changeProfilePhoto() async {
     final userProvider = context.read<UserProvider>();
     final token = userProvider.token;
-    if (token == null) return;
+    if (token == null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
     try {
       final XFile? picked = await ImageHelper.pickImageWithChoice(
         context,
@@ -1088,7 +1105,7 @@ class _EditInfosState extends State<EditInfos> {
         Utilities().showMesage(
           context,
           'error',
-          res.message ?? 'Échec de l\'upload.',
+          Utilities().userMessage(res.message, 'Échec de l\'upload.'),
         );
       }
     } catch (e) {

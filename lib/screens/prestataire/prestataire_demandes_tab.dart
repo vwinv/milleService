@@ -234,7 +234,14 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
     if (_busyId != null) return;
     final user = context.read<UserProvider>();
     final token = user.token;
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
     setState(() {
       _busyId = p.id;
       _busyAccept = true;
@@ -253,9 +260,10 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
         Utilities().showMesage(
           context,
           'error',
-          res.message?.isNotEmpty == true
-              ? res.message!
-              : 'presta_demandes_accept_failed'.tr(),
+          Utilities().userMessage(
+            res.message,
+            'presta_demandes_accept_failed'.tr(),
+          ),
         );
         return;
       }
@@ -266,6 +274,7 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
         );
       }
       widget.onChanged();
+      Utilities().showMesage(context, 'success', 'Demande acceptée.');
       AppNavigation.goPrestatairePrestation(context, updated);
     } finally {
       if (mounted) {
@@ -281,7 +290,14 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
     if (_busyId != null) return;
     final user = context.read<UserProvider>();
     final token = user.token;
-    if (token == null || token.isEmpty) return;
+    if (token == null || token.isEmpty) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
     setState(() {
       _busyId = p.id;
       _busyAccept = false;
@@ -300,9 +316,10 @@ class _PrestataireDemandesTabState extends State<PrestataireDemandesTab> {
         Utilities().showMesage(
           context,
           'error',
-          res.message?.isNotEmpty == true
-              ? res.message!
-              : 'presta_demandes_refuse_failed'.tr(),
+          Utilities().userMessage(
+            res.message,
+            'presta_demandes_refuse_failed'.tr(),
+          ),
         );
         return;
       }

@@ -15,7 +15,10 @@ Future<bool> sendClientDemande(
 ) async {
   final userProvider = context.read<UserProvider>();
   var token = userProvider.token;
-  if (token == null || token.isEmpty) return false;
+  if (token == null || token.isEmpty) {
+    Utilities().showMesage(context, 'error', 'details_need_login'.tr());
+    return false;
+  }
 
   final ids = extra.offrePrestationIds
       .map((id) => id.trim())
@@ -53,15 +56,15 @@ Future<bool> sendClientDemande(
 
   if (result.success != true) {
     final isDuplicate = result.status == 409;
-    final message = result.message?.trim();
     Utilities().showMesage(
       context,
       'error',
-      message != null && message.isNotEmpty
-          ? message
-          : isDuplicate
-          ? 'confirm_duplicate_prestation'.tr()
-          : 'confirm_create_failed'.tr(),
+      Utilities().userMessage(
+        result.message,
+        isDuplicate
+            ? 'confirm_duplicate_prestation'.tr()
+            : 'confirm_create_failed'.tr(),
+      ),
     );
     return false;
   }
@@ -72,6 +75,7 @@ Future<bool> sendClientDemande(
     return false;
   }
   final prestation = Prestation.fromJson(Map<String, dynamic>.from(data));
+  Utilities().showMesage(context, 'success', 'Votre demande a été envoyée.');
   AppNavigation.goParticulierPrestation(context, prestation);
   return true;
 }

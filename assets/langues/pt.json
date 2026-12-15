@@ -825,5 +825,6 @@
   "presta_profil_reviews": "{count} avaliações",
   "presta_profil_experience": "Experiência",
   "presta_profil_exp_years": "{count} anos",
-  "presta_profil_exp_lt1": "< 1 ano"
+  "presta_profil_exp_lt1": "< 1 ano",
+  "presta_services_delete_btn": "Eliminar"
 }

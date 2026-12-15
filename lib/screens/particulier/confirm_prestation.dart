@@ -119,7 +119,14 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
   }
 
   Future<void> _onConfirm() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Vérifiez les informations de la demande.',
+      );
+      return;
+    }
     final resolvedServiceId = _resolvedPrestataireServiceId();
     if (resolvedServiceId == null || resolvedServiceId.isEmpty) {
       Utilities().showMesage(context, 'error', 'Veuillez choisir un service.');
@@ -199,15 +206,15 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
 
     if (!result.success) {
       final isDuplicate = result.status == 409;
-      final msg = result.message?.trim();
       Utilities().showMesage(
         context,
         'error',
-        msg != null && msg.isNotEmpty
-            ? msg
-            : isDuplicate
-            ? 'confirm_duplicate_prestation'.tr()
-            : 'confirm_create_failed'.tr(),
+        Utilities().userMessage(
+          result.message,
+          isDuplicate
+              ? 'confirm_duplicate_prestation'.tr()
+              : 'confirm_create_failed'.tr(),
+        ),
       );
       return;
     }
@@ -219,6 +226,7 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
     }
 
     final prestation = Prestation.fromJson(data);
+    Utilities().showMesage(context, 'success', 'Votre demande a été envoyée.');
     AppNavigation.goParticulierPrestation(context, prestation);
   }
 
@@ -317,6 +325,7 @@ class _ConfirmPrestationState extends State<ConfirmPrestation> {
 
     if (up.url != null && up.url!.isNotEmpty) {
       setState(() => _demandeImageUrl = up.url);
+      Utilities().showMesage(context, 'success', 'Photo ajoutée.');
     } else {
       Utilities().showMesage(
         context,

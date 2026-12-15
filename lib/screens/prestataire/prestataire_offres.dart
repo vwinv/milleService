@@ -52,6 +52,11 @@ class _PrestataireOffresState extends State<PrestataireOffres> {
     if (!mounted) return;
     if (token == null) {
       setState(() => _loading = false);
+      Utilities().showMesage(
+        context,
+        'error',
+        'Connectez-vous pour voir vos services.',
+      );
       return;
     }
     final res = await _controller.getMyCatalogue(token);
@@ -75,9 +80,7 @@ class _PrestataireOffresState extends State<PrestataireOffres> {
       Utilities().showMesage(
         context,
         'error',
-        res.message?.isNotEmpty == true
-            ? res.message!
-            : 'presta_services_load_error'.tr(),
+        Utilities().userMessage(res.message, 'presta_services_load_error'.tr()),
       );
     }
   }
@@ -119,6 +122,57 @@ class _PrestataireOffresState extends State<PrestataireOffres> {
     );
     if (!mounted) return;
     if (changed == true) await _load();
+  }
+
+  Future<void> _deleteService(PrestataireServiceItem service) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('presta_services_remove_title'.tr()),
+        content: Text(
+          'presta_services_remove_body'.tr(
+            namedArgs: {'service': service.libelle},
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('image_crop_cancel'.tr()),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFE53935),
+            ),
+            child: Text('presta_services_delete_btn'.tr()),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final ids = _services
+        .map((e) => e.id)
+        .where((id) => id.isNotEmpty && id != service.id)
+        .toList();
+    final res = await context.read<UserProvider>().updatePrestataireInfos(
+          serviceIds: ids,
+        );
+    if (!mounted) return;
+    if (res.success == true) {
+      Utilities().showMesage(
+        context,
+        'success',
+        'presta_services_removed'.tr(),
+      );
+      await _load();
+    } else {
+      Utilities().showMesage(
+        context,
+        'error',
+        Utilities().userMessage(res.message, 'presta_operation_failed'.tr()),
+      );
+    }
   }
 
   @override
@@ -198,6 +252,7 @@ class _PrestataireOffresState extends State<PrestataireOffres> {
                               _ServiceCard(
                                 service: service,
                                 onTap: () => _openService(service),
+                                onDelete: () => _deleteService(service),
                               ),
                               const SizedBox(height: 12),
                             ],
@@ -337,10 +392,15 @@ class _AddServiceButton extends StatelessWidget {
 }
 
 class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({required this.service, required this.onTap});
+  const _ServiceCard({
+    required this.service,
+    required this.onTap,
+    required this.onDelete,
+  });
 
   final PrestataireServiceItem service;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
   static const _navy = Color(0xFF020B51);
   static const _muted = Color(0xFF8B8EA3);
@@ -432,27 +492,55 @@ class _ServiceCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Material(
-                    color: const Color(0xFFE8ECF8),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      onTap: onTap,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        child: Text(
-                          'account_edit'.tr(),
-                          style: const TextStyle(
-                            color: _navy,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Material(
+                        color: const Color(0xFFE8ECF8),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          onTap: onTap,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Text(
+                              'account_edit'.tr(),
+                              style: const TextStyle(
+                                color: _navy,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Material(
+                        color: const Color(0xFFFFEBEE),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          onTap: onDelete,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Text(
+                              'presta_services_delete_btn'.tr(),
+                              style: const TextStyle(
+                                color: Color(0xFFE53935),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

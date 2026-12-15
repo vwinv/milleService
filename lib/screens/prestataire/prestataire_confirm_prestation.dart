@@ -128,9 +128,10 @@ class _PrestataireConfirmPrestationState
       Utilities().showMesage(
         context,
         'error',
-        res.message?.isNotEmpty == true
-            ? res.message!
-            : 'Impossible d\'accepter la prestation.',
+        Utilities().userMessage(
+          res.message,
+          'Impossible d\'accepter la prestation.',
+        ),
       );
       return;
     }
@@ -143,6 +144,7 @@ class _PrestataireConfirmPrestationState
         updated = _prestation;
       }
     }
+    Utilities().showMesage(context, 'success', 'Demande acceptée.');
     AppNavigation.goPrestatairePrestation(context, updated);
   }
 
@@ -176,13 +178,15 @@ class _PrestataireConfirmPrestationState
       Utilities().showMesage(
         context,
         'error',
-        res.message?.isNotEmpty == true
-            ? res.message!
-            : 'Impossible de refuser la prestation.',
+        Utilities().userMessage(
+          res.message,
+          'Impossible de refuser la prestation.',
+        ),
       );
       return;
     }
     if (!mounted) return;
+    Utilities().showMesage(context, 'success', 'Demande refusée.');
     AppNavigation.pop(context, true);
   }
 

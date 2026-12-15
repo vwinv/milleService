@@ -301,7 +301,15 @@ class _PrestataireServiceDetailPageState
     setState(() => _removing = true);
     try {
       final token = await _token();
-      if (token == null || !mounted) return;
+      if (!mounted) return;
+      if (token == null) {
+        Utilities().showMesage(
+          context,
+          'error',
+          'Session expirée. Reconnectez-vous.',
+        );
+        return;
+      }
       final mine = await _controller.getMyCatalogue(token);
       if (!mounted) return;
       final ids = <String>[];
@@ -328,9 +336,7 @@ class _PrestataireServiceDetailPageState
         Utilities().showMesage(
           context,
           'error',
-          res.message?.toString().trim().isNotEmpty == true
-              ? res.message!
-              : 'presta_operation_failed'.tr(),
+          Utilities().userMessage(res.message, 'presta_operation_failed'.tr()),
         );
       }
     } finally {
@@ -341,7 +347,14 @@ class _PrestataireServiceDetailPageState
   Future<void> _save() async {
     if (_saving || _removing) return;
     final token = await _token();
-    if (token == null) return;
+    if (token == null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Session expirée. Reconnectez-vous.',
+      );
+      return;
+    }
     if (!mounted) return;
 
     final deplacement = double.tryParse(_deplacementController.text.trim());
@@ -380,9 +393,10 @@ class _PrestataireServiceDetailPageState
         Utilities().showMesage(
           context,
           'error',
-          deplacementRes.message?.isNotEmpty == true
-              ? deplacementRes.message!
-              : 'presta_operation_failed'.tr(),
+          Utilities().userMessage(
+            deplacementRes.message,
+            'presta_operation_failed'.tr(),
+          ),
         );
         return;
       }
@@ -412,9 +426,10 @@ class _PrestataireServiceDetailPageState
             Utilities().showMesage(
               context,
               'error',
-              res.message?.isNotEmpty == true
-                  ? res.message!
-                  : 'presta_operation_failed'.tr(),
+              Utilities().userMessage(
+                res.message,
+                'presta_operation_failed'.tr(),
+              ),
             );
             return;
           }
@@ -428,9 +443,10 @@ class _PrestataireServiceDetailPageState
             Utilities().showMesage(
               context,
               'error',
-              res.message?.isNotEmpty == true
-                  ? res.message!
-                  : 'presta_operation_failed'.tr(),
+              Utilities().userMessage(
+                res.message,
+                'presta_operation_failed'.tr(),
+              ),
             );
             return;
           }

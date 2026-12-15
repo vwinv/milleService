@@ -825,5 +825,6 @@
   "presta_profil_reviews": "{count} تقييمات",
   "presta_profil_experience": "الخبرة",
   "presta_profil_exp_years": "{count} سنوات",
-  "presta_profil_exp_lt1": "< سنة"
+  "presta_profil_exp_lt1": "< سنة",
+  "presta_services_delete_btn": "حذف"
 }

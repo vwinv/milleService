@@ -183,7 +183,10 @@ class _PrestataireCompleteDocumentsState
         Utilities().showMesage(
           context,
           'error',
-          res.message ?? 'presta_complete_docs_save_failed'.tr(),
+          Utilities().userMessage(
+            res.message,
+            'presta_complete_docs_save_failed'.tr(),
+          ),
         );
       }
     } finally {

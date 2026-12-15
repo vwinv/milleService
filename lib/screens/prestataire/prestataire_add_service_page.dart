@@ -104,7 +104,18 @@ class _PrestataireAddServiceSheetState extends State<PrestataireAddServiceSheet>
 
   Future<void> _add(ServiceCategory service) async {
     final id = service.id?.toString();
-    if (id == null || id.isEmpty || _busyId != null) return;
+    if (_busyId != null) {
+      Utilities().showMesage(context, 'infos', 'Veuillez patienter.');
+      return;
+    }
+    if (id == null || id.isEmpty) {
+      Utilities().showMesage(
+        context,
+        'error',
+        'Service introuvable. Réessayez.',
+      );
+      return;
+    }
 
     // Déjà ajouté → ouvrir directement la config (prix déplacement + prestations).
     if (_ownedIds.contains(id)) {
@@ -121,14 +132,13 @@ class _PrestataireAddServiceSheetState extends State<PrestataireAddServiceSheet>
       if (!mounted) return;
       if (res.success == true) {
         setState(() => _ownedIds.add(id));
+        Utilities().showMesage(context, 'success', 'Service ajouté.');
         _openConfig(service);
       } else {
         Utilities().showMesage(
           context,
           'error',
-          res.message?.toString().trim().isNotEmpty == true
-              ? res.message!
-              : 'presta_operation_failed'.tr(),
+          Utilities().userMessage(res.message, 'presta_operation_failed'.tr()),
         );
       }
     } finally {

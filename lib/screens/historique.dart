@@ -84,8 +84,25 @@ class _HistoriqueState extends State<Historique> {
         _items = _applyFilter(provider.myPrestations);
         _initialLoading = false;
       });
+      if (provider.error != null) {
+        Utilities().showMesage(
+          context,
+          'error',
+          Utilities().userMessage(
+            provider.error,
+            'Impossible de charger l’historique. Réessayez.',
+          ),
+        );
+      }
     } catch (_) {
-      if (mounted) setState(() => _initialLoading = false);
+      if (mounted) {
+        setState(() => _initialLoading = false);
+        Utilities().showMesage(
+          context,
+          'error',
+          'Impossible de charger l’historique. Réessayez.',
+        );
+      }
     } finally {
       _reloading = false;
     }

@@ -342,8 +342,12 @@ class _ClientDemandePageState extends State<ClientDemandePage> {
     if (!mounted) return;
     setState(() => _searching = false);
     final error = providers.searchError;
-    if (error != null && error.isNotEmpty) {
-      Utilities().showMesage(context, 'error', error);
+    if (error != null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        Utilities().userMessage(error, 'Recherche impossible. Réessayez.'),
+      );
       return;
     }
     await AppNavigation.pushParticulierSearch(context);
@@ -392,8 +396,12 @@ class _ClientDemandePageState extends State<ClientDemandePage> {
     if (!mounted) return;
     setState(() => _searching = false);
     final error = providers.searchError;
-    if (error != null && error.isNotEmpty) {
-      Utilities().showMesage(context, 'error', error);
+    if (error != null) {
+      Utilities().showMesage(
+        context,
+        'error',
+        Utilities().userMessage(error, 'Recherche impossible. Réessayez.'),
+      );
       return;
     }
     Prestataire? match;

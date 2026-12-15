@@ -78,6 +78,11 @@ class _WalletState extends State<Wallet> {
           _loadingBalance = false;
           _balanceLoadFailed = true;
         });
+        Utilities().showMesage(
+          context,
+          'error',
+          'Connectez-vous pour voir votre portefeuille.',
+        );
       }
       return;
     }
@@ -113,6 +118,14 @@ class _WalletState extends State<Wallet> {
         _loadingBalance = false;
         _balanceLoadFailed = true;
       });
+      Utilities().showMesage(
+        context,
+        'error',
+        Utilities().userMessage(
+          res.message,
+          'Impossible de charger le solde. Réessayez.',
+        ),
+      );
     }
   }
 
@@ -215,9 +228,10 @@ class _WalletState extends State<Wallet> {
       Utilities().showMesage(
         context,
         'error',
-        res.message?.toString().trim().isNotEmpty == true
-            ? res.message!
-            : 'Impossible d\'enregistrer la demande de retrait.',
+        Utilities().userMessage(
+          res.message,
+          'Impossible d\'enregistrer la demande de retrait.',
+        ),
       );
     }
   }
